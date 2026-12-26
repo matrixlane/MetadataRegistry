@@ -492,6 +492,15 @@ function handleCreate() {
   strategyView.value = null;
   activeTab.value = 'designations';
   dialog.value?.open({
+    namingAuthorityId: undefined,
+    designations: [],
+    definitions: [],
+    shorthandPrefix: '',
+    schemeReference: '',
+    mandatoryNamingConventionIndicator: false,
+    namingConventionIds: [],
+    oneNamePerItemIndicator: false,
+    oneItemPerNameIndicator: false,
     identifierInputMode: 'AUTO_WITH_OVERRIDE',
     versionInputMode: 'AUTO_WITH_OVERRIDE',
     versioningPolicy: 'SEMVER',

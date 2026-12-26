@@ -138,7 +138,7 @@ java -jar metadata-registry-web.jar --spring.profiles.active=personal
 | `mdr.mcp.port` / `MDR_MCP_PORT` | `8082` | MCP 监听端口 |
 | `mdr.mcp.write-tools-enabled` / `MDR_MCP_WRITE_ENABLED` | `true` | false 时工具清单只含只读工具 |
 
-**工具面（15 个）**：只读 8 个（`search-metadata` / `get-item-detail` / `get-item-versions` / `browse-data-dictionary` / `export-data-dictionary` / `get-mapping-network` / `get-mapping-impact` / `get-registration-process`）+ 受控写入 7 个（`draft-item` / `update-draft` / `submit-drafts` / `request-candidate` / `rollback-item` / `run-inference-task` / `get-inference-job`）。客户端可见全名形如 `mcp__mdr__search-metadata`（server 名以 mcp.json 配置为准）。**不暴露**：条目删除、注册状态推进（治理裁决）、系统管理（账号/数据源/危险区域/出厂重置）、联邦端点。
+**工具面（17 个）**：只读 10 个（`search-metadata` / `get-item-detail` / `get-item-versions` / `browse-data-dictionary` / `export-data-dictionary` / `get-mapping-network` / `get-mapping-impact` / `get-registration-process` / `get-association-coverage` / `query-association-links`）+ 受控写入 7 个（`draft-item` / `update-draft` / `submit-drafts` / `request-candidate` / `rollback-item` / `run-inference-task` / `get-inference-job`）。客户端可见全名形如 `mcp__mdr__search-metadata`（server 名以 mcp.json 配置为准）。**不暴露**：条目删除、注册状态推进（治理裁决）、系统管理（账号/数据源/危险区域/出厂重置）、联邦端点。
 
 **安全模型**：MCP 端口仅回环可达（非回环来源 403）；个人版免凭证（隐式唯一管理员身份）；团队版需 `Authorization: Bearer <JWT>`——读工具任意有效身份，**写入工具需 REGISTRAR 角色**；每身份 30 req/s 限流（超限 429）。业务端口访问 MCP 路径返回 404。每次工具调用记录审计（`logs/app-mcp.log`，参数 SHA-256 摘要，不含口令/令牌）。
 

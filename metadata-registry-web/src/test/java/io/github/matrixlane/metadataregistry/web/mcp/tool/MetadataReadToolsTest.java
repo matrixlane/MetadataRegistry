@@ -9,6 +9,12 @@ import io.github.matrixlane.metadataregistry.web.common.BusinessException;
 import io.github.matrixlane.metadataregistry.web.common.PageResponse;
 import io.github.matrixlane.metadataregistry.web.dto.export.MetadataExportRequest;
 import io.github.matrixlane.metadataregistry.web.dto.mapping.MappingNetworkResponse;
+import io.github.matrixlane.metadataregistry.web.dto.administereditem.AdministeredItemResponse;
+import io.github.matrixlane.metadataregistry.web.dto.association.AssociationCoverageSummary;
+import io.github.matrixlane.metadataregistry.web.dto.association.AssociationQueryMode;
+import io.github.matrixlane.metadataregistry.web.dto.association.ItemAssociationsSummary;
+import io.github.matrixlane.metadataregistry.web.dto.association.StandardAssociationType;
+import io.github.matrixlane.metadataregistry.web.service.AssociationAnalyticsService;
 import io.github.matrixlane.metadataregistry.web.service.MetadataExportService;
 import io.github.matrixlane.metadataregistry.web.service.MetadataSearchService;
 import io.github.matrixlane.metadataregistry.web.service.RegistrationProcessLayoutService;
@@ -51,15 +57,19 @@ class MetadataReadToolsTest {
     private final ImpactAnalysisService impactService = mock(ImpactAnalysisService.class);
     private final RegistrationProcessService processService = mock(RegistrationProcessService.class);
     private final RegistrationProcessLayoutService layoutService = mock(RegistrationProcessLayoutService.class);
+    private final AssociationAnalyticsService analyticsService = mock(AssociationAnalyticsService.class);
 
     private final SearchMetadataTool searchTool = new SearchMetadataTool(searchService);
     private final BrowseDataDictionaryTool browseTool = new BrowseDataDictionaryTool(searchService);
-    private final GetItemDetailTool detailTool = new GetItemDetailTool(searchService);
+    private final GetItemDetailTool detailTool = new GetItemDetailTool(
+            searchService, analyticsService, new com.fasterxml.jackson.databind.ObjectMapper());
     private final GetItemVersionsTool versionsTool = new GetItemVersionsTool(versionHistoryService);
     private final ExportDataDictionaryTool exportTool = new ExportDataDictionaryTool(exportService);
     private final GetMappingNetworkTool networkTool = new GetMappingNetworkTool(mappingService);
     private final GetMappingImpactTool impactTool = new GetMappingImpactTool(impactService);
     private final GetRegistrationProcessTool processTool = new GetRegistrationProcessTool(processService, layoutService);
+    private final GetAssociationCoverageTool coverageTool = new GetAssociationCoverageTool(analyticsService);
+    private final QueryAssociationLinksTool queryLinksTool = new QueryAssociationLinksTool(analyticsService);
 
     @Test
     void search_shouldMapParamsAndCapPageSize() {
@@ -209,5 +219,67 @@ class MetadataReadToolsTest {
         when(layoutService.read()).thenReturn(null);
         Object result = processTool.handle(Map.of());
         assertThat(result).isInstanceOf(Map.class);
+    }
+
+    @Test
+    void coverage_shouldDelegateParamsAndRejectBadGroupBy() {
+        AssociationCoverageSummary summary = new AssociationCoverageSummary(
+                "data-element-meaning", "DataElement", "DataElementConcept",
+                5, 5, 0, 1.0, true, List.of());
+        when(analyticsService.getCoverage(eq(StandardAssociationType.DATA_ELEMENT_MEANING),
+                eq(RegistrationStatus.RECORDED), isNull(), isNull(), isNull(), eq(true)))
+                .thenReturn(List.of(summary));
+
+        Object result = coverageTool.handle(Map.of(
+                "associationType", "data-element-meaning",
+                "registrationStatus", "RECORDED",
+                "groupBy", "registrationStatus"));
+        assertThat(result).isEqualTo(List.of(summary));
+
+        assertThatThrownBy(() -> coverageTool.handle(Map.of("groupBy", "invalid")))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("groupBy");
+    }
+
+    @Test
+    void queryLinks_shouldCapSizeAndRejectUnknownMode() {
+        when(analyticsService.queryLinks(eq(StandardAssociationType.DATA_ELEMENT_DOMAIN),
+                eq(AssociationQueryMode.UNLINKED), isNull(), isNull(), isNull(), isNull(),
+                isNull(), isNull(), isNull(), isNull(), any()))
+                .thenReturn(new PageImpl<>(List.of()));
+
+        PageResponse<?> page = (PageResponse<?>) queryLinksTool.handle(Map.of(
+                "associationType", "data-element-domain",
+                "mode", "UNLINKED",
+                "page", "0",
+                "size", "25"));
+        assertThat(page).isNotNull();
+        verify(analyticsService).queryLinks(eq(StandardAssociationType.DATA_ELEMENT_DOMAIN),
+                eq(AssociationQueryMode.UNLINKED), isNull(), isNull(), isNull(), isNull(),
+                isNull(), isNull(), isNull(), isNull(), eq(PageRequest.of(0, 25)));
+
+        assertThatThrownBy(() -> queryLinksTool.handle(Map.of("mode", "UNKNOWN")))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("mode");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void detail_shouldAttachAssociationsForCoreTypes() {
+        UUID adminId = UUID.randomUUID();
+        UUID itemId = UUID.randomUUID();
+        AdministeredItemResponse detail = new AdministeredItemResponse(
+                adminId, itemId, "DataElement", "血糖", "DE01", "1.0",
+                null, null, null, null, RegistrationStatus.RECORDED,
+                null, null, null, null, List.of(), false, null, null, null, null, List.of());
+        when(searchService.findDetailByAnyId(adminId)).thenReturn(detail);
+        when(analyticsService.getItemAssociations(itemId, "DataElement"))
+                .thenReturn(new ItemAssociationsSummary(null, null, null, null, null, null, null));
+
+        Object result = detailTool.handle(Map.of("itemId", adminId.toString()));
+        assertThat(result).isInstanceOf(Map.class);
+        Map<String, Object> map = (Map<String, Object>) result;
+        assertThat(map).containsKey("associations");
+        assertThat(map.get("itemType")).isEqualTo("DataElement");
     }
 }

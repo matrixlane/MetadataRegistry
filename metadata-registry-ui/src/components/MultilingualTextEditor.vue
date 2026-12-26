@@ -237,7 +237,7 @@ import { useDefaultContext } from '@/composables/useDefaultContext';
 import type { TextLineForm, PairingForm, NamingConventionResponse } from '@/types/common';
 
 interface Props {
-  modelValue: TextLineForm[];
+  modelValue?: TextLineForm[];
   label: string;
   multiline?: boolean;
   namingConventionOptions?: NamingConventionResponse[];
@@ -251,6 +251,7 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
+  modelValue: () => [],
   multiline: false,
 });
 const emit = defineEmits<{

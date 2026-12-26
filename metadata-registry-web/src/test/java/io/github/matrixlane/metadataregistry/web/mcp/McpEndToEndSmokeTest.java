@@ -164,18 +164,32 @@ class McpEndToEndSmokeTest {
                 {"jsonrpc":"2.0","method":"notifications/initialized"}""", registrarToken, sessionId);
         assertThat(notified.status()).isIn(200, 202);
 
-        // 3) tools/list：15 个工具
+        // 3) tools/list：17 个工具（10 只读 + 7 受控写入）
         McpResponse tools = postMcp(mcpPort, rpc(2, "tools/list", null), registrarToken, sessionId);
         List<String> names = tools.body().path("result").path("tools").findValues("name").stream()
                 .map(JsonNode::asText).toList();
-        assertThat(names).hasSize(15);
+        assertThat(names).hasSize(17);
         assertThat(names).contains("search-metadata", "draft-item", "submit-drafts",
-                "run-inference-task", "get-registration-process");
+                "run-inference-task", "get-registration-process",
+                "get-association-coverage", "query-association-links");
 
         // 4) 只读调用
         McpResponse search = postMcp(mcpPort, rpc(3, "tools/call",
                 "{\"name\":\"search-metadata\",\"arguments\":{\"q\":\"\"}}"), registrarToken, sessionId);
         assertThat(search.body().path("result").path("isError").asBoolean()).isFalse();
+
+        // 4b) 关联覆盖率与明细钻取只读调用
+        McpResponse coverage = postMcp(mcpPort, rpc(31, "tools/call",
+                "{\"name\":\"get-association-coverage\",\"arguments\":{}}"), registrarToken, sessionId);
+        assertThat(coverage.body().path("result").path("isError").asBoolean()).isFalse();
+        String coverageText = coverage.body().path("result").path("content").get(0).path("text").asText();
+        assertThat(coverageText).contains("data-element-meaning", "data-element-domain",
+                "value-domain-meaning", "data-element-concept-domain");
+
+        McpResponse links = postMcp(mcpPort, rpc(32, "tools/call",
+                "{\"name\":\"query-association-links\",\"arguments\":{\"mode\":\"CD_MISMATCH\"}}"),
+                registrarToken, sessionId);
+        assertThat(links.body().path("result").path("isError").asBoolean()).isFalse();
 
         // 5) 受控写入：起草 ObjectClass
         McpResponse draft = postMcp(mcpPort, rpc(4, "tools/call", """
