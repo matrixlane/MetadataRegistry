@@ -6,7 +6,7 @@
 
     <parent>
         <groupId>io.github.matrixlane</groupId>
-        <artifactId>metadata-registry4j-parent</artifactId>
+        <artifactId>metadata-registry-parent</artifactId>
         <version>0.1.0-SNAPSHOT</version>
     </parent>
 

@@ -1,10 +1,10 @@
 #Requires -Version 5.1
-System.Management.Automation.Internal.Host.InternalHost.UI.RawUI.WindowTitle = "MetadataRegistry4j Launcher"
+System.Management.Automation.Internal.Host.InternalHost.UI.RawUI.WindowTitle = "MetadataRegistry Launcher"
  = Split-Path -Parent System.Management.Automation.InvocationInfo.MyCommand.Path
 Set-Location 
 
 Write-Host "==========================================" -ForegroundColor Cyan
-Write-Host "   MetadataRegistry4j Startup" -ForegroundColor Cyan
+Write-Host "   MetadataRegistry Startup" -ForegroundColor Cyan
 Write-Host "==========================================" -ForegroundColor Cyan
 Write-Host ""
 

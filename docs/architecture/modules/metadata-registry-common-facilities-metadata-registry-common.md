@@ -2,7 +2,7 @@
 
 # metadata-registry-common-facilities
 
-`metadata-registry-common-facilities` 是 `metadata-registry4j-parent` 多模块工程中的公共基础模块。它集中提供元数据注册场景常用的编译期契约，包括 Jakarta Persistence、Jakarta Annotation 和 Jackson，并允许实体类使用 Lombok 与 Hibernate 专有注解。
+`metadata-registry-common-facilities` 是 `metadata-registry-parent` 多模块工程中的公共基础模块。它集中提供元数据注册场景常用的编译期契约，包括 Jakarta Persistence、Jakarta Annotation 和 Jackson，并允许实体类使用 Lombok 与 Hibernate 专有注解。
 
 当前提供的源码仅包含 `pom.xml`，未包含 Java 源文件。静态调用图也未检测到模块内部调用、外部调用或执行流，因此该模块不包含可执行入口、请求处理流程或后台任务。现有实现主要承担公共依赖与编译边界的定义。
 
@@ -13,14 +13,14 @@
 | `groupId` | `io.github.matrixlane`，继承自父工程 |
 | `artifactId` | `metadata-registry-common-facilities` |
 | `version` | `0.1.0-SNAPSHOT`，继承自父工程 |
-| 父工程 | `io.github.matrixlane:metadata-registry4j-parent:0.1.0-SNAPSHOT` |
+| 父工程 | `io.github.matrixlane:metadata-registry-parent:0.1.0-SNAPSHOT` |
 | 打包类型 | 未显式声明，按 Maven 默认规则生成 JAR |
 
 该模块没有自定义 Maven 插件或独立构建配置。编译插件、测试插件、依赖版本和通用属性均由父工程统一管理。依赖声明未指定版本，版本同样来自父工程的 `dependencyManagement`。
 
 ```mermaid
 flowchart LR
-    P["metadata-registry4j-parent"] -->|"继承构建与版本管理"| B["metadata-registry-common-facilities"]
+    P["metadata-registry-parent"] -->|"继承构建与版本管理"| B["metadata-registry-common-facilities"]
     A["其他模块（可选消费者）"] -->|"Maven 依赖"| B
     B -->|"编译期传递"| C["Jakarta Persistence API"]
     B -->|"编译期传递"| D["Jakarta Annotation API"]

@@ -2,7 +2,7 @@
 
 ## 目标
 
-将 MetadataRegistry4j 的版本控制逻辑完全对齐 11179-6 字面规则：
+将 MetadataRegistry 的版本控制逻辑完全对齐 11179-6 字面规则：
 
 - 11179-6 4.3.3.1.2：Incomplete "shall not be maintained under version control"
 - 11179-6 4.3.3.1.3：Candidate "are maintained under version control"

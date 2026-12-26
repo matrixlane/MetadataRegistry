@@ -15,7 +15,7 @@ import java.util.Map;
  * <p>MVP: Provides default mappings based on common national health information
  * interoperability standard headers. Users can override or extend mappings.
  *
- * @see <a href="https://github.com/matrixlane/MetadataRegistry4j/">Dataset Registration</a>
+ * @see <a href="https://github.com/matrixlane/MetadataRegistry/">Dataset Registration</a>
  */
 @Getter
 @Setter

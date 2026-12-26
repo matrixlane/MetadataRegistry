@@ -10,7 +10,7 @@ updated: 2026-07-24
 
 ## 背景
 
-ISO/IEC 11179-3:2023 的 **Identification（第7章）** 与 **Designation & Definition（第8章）** 将 `Namespace` 定义为 `Identified_Item` 的关键作用域容器，并规定了命名空间治理属性、命名规范（Naming_Convention）以及注册机构（Registration_Authority）之间的关联。当前项目 `MetadataRegistry4j` 的 `Namespace` 实现缺少若干关键属性，`Naming_Convention` 完全缺失，导致无法按标准表达命名空间规则、命名冲突约束以及注册机构命名空间。
+ISO/IEC 11179-3:2023 的 **Identification（第7章）** 与 **Designation & Definition（第8章）** 将 `Namespace` 定义为 `Identified_Item` 的关键作用域容器，并规定了命名空间治理属性、命名规范（Naming_Convention）以及注册机构（Registration_Authority）之间的关联。当前项目 `MetadataRegistry` 的 `Namespace` 实现缺少若干关键属性，`Naming_Convention` 完全缺失，导致无法按标准表达命名空间规则、命名冲突约束以及注册机构命名空间。
 
 本提案在 Milvus 优先检索标准文档不可得的情况下，依据本地 ISO/IEC 11179-3:2023 对比报告（`ISO_11179-3_2023_Comparison_Report.md`）及源码现状，补齐差距并生成可执行的 OpenSpec 变更。
 

@@ -7,7 +7,7 @@
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence
 
-This project is indexed by GitNexus as **MetadataRegistry4j** (38660 symbols, 82722 relationships, 1241 execution flows).
+This project is indexed by GitNexus as **MetadataRegistry** (38660 symbols, 82722 relationships, 1241 execution flows).
 
 > Index stale? Run `node .gitnexus/run.cjs analyze --index-only` from the project root — it auto-selects an available runner. No `.gitnexus/run.cjs` yet? Bootstrap with `npx`, `bunx`, or `pnpm dlx` — e.g. `bunx gitnexus@latest analyze` (npm 11 npx crash; #1939).
 
@@ -31,10 +31,10 @@ This project is indexed by GitNexus as **MetadataRegistry4j** (38660 symbols, 82
 
 | Resource | Use for |
 | --- | --- |
-| `gitnexus://repo/MetadataRegistry4j/context` | Codebase overview, check index freshness |
-| `gitnexus://repo/MetadataRegistry4j/clusters` | All functional areas |
-| `gitnexus://repo/MetadataRegistry4j/processes` | All execution flows |
-| `gitnexus://repo/MetadataRegistry4j/process/{name}` | Step-by-step execution trace |
+| `gitnexus://repo/MetadataRegistry/context` | Codebase overview, check index freshness |
+| `gitnexus://repo/MetadataRegistry/clusters` | All functional areas |
+| `gitnexus://repo/MetadataRegistry/processes` | All execution flows |
+| `gitnexus://repo/MetadataRegistry/process/{name}` | Step-by-step execution trace |
 
 ## CLI
 

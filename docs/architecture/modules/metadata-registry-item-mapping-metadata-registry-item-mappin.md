@@ -4,7 +4,7 @@
 
 ## 模块概述
 
-`metadata-registry-item-mapping` 是 `metadata-registry4j-parent` 下的 Maven 子模块，坐标为：
+`metadata-registry-item-mapping` 是 `metadata-registry-parent` 下的 Maven 子模块，坐标为：
 
 ```xml
 <groupId>io.github.matrixlane</groupId>
@@ -103,12 +103,12 @@ Lombok 的作用域为 `provided`：
 
 ### 父工程
 
-模块继承 `metadata-registry4j-parent`：
+模块继承 `metadata-registry-parent`：
 
 ```xml
 <parent>
     <groupId>io.github.matrixlane</groupId>
-    <artifactId>metadata-registry4j-parent</artifactId>
+    <artifactId>metadata-registry-parent</artifactId>
     <version>0.1.0-SNAPSHOT</version>
 </parent>
 ```

@@ -1,6 +1,6 @@
 ## Why
 
-MetadataRegistry4j 的域模型已基本覆盖 ISO/IEC 11179-3:2023 第 8 章（指称与定义包）中的 `Designation`、`Definition`、`DesignationContext`、`DefinitionContext`、`DesignationDefinitionPairing` 与 `Acceptability`。但标准在第 8.4.4 节定义的 `Naming_Convention`（命名约定）类及其与 `Designation`、`Namespace` 的关联在当前模型中缺失：`Namespace` 仅以 `UUID namingConventionId` 记录一个无类型约束的外键，`Designation` 也没有声明其遵循的命名约定。这导致命名规则无法作为注册项被管理、版本化和引用，削弱了与标准的一致性。
+MetadataRegistry 的域模型已基本覆盖 ISO/IEC 11179-3:2023 第 8 章（指称与定义包）中的 `Designation`、`Definition`、`DesignationContext`、`DefinitionContext`、`DesignationDefinitionPairing` 与 `Acceptability`。但标准在第 8.4.4 节定义的 `Naming_Convention`（命名约定）类及其与 `Designation`、`Namespace` 的关联在当前模型中缺失：`Namespace` 仅以 `UUID namingConventionId` 记录一个无类型约束的外键，`Designation` 也没有声明其遵循的命名约定。这导致命名规则无法作为注册项被管理、版本化和引用，削弱了与标准的一致性。
 
 ## What Changes
 

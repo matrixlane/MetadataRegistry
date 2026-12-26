@@ -151,7 +151,7 @@ if errorlevel 1 (
 :summary
 cd /d "%~dp0"
 echo.
-echo === MetadataRegistry4j Started ===
+echo === MetadataRegistry Started ===
 echo Backend:  http://localhost:%MDR_BACKEND_PORT%
 echo Frontend: http://localhost:%MDR_FRONTEND_PORT%
 echo Swagger:  http://localhost:%MDR_BACKEND_PORT%/swagger-ui.html

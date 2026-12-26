@@ -19,7 +19,7 @@ public class OpenApiConfig {
     public OpenAPI metadataRegistryOpenApi() {
         return new OpenAPI()
                 .info(new Info()
-                        .title("MetadataRegistry4j API")
+                        .title("MetadataRegistry API")
                         .description("基于 ISO/IEC 11179 的企业元数据注册系统 REST API")
                         .version("0.1.0")
                         .contact(new Contact().name("MatrixLane").url("https://github.com/matrixlane"))

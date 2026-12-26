@@ -1,10 +1,10 @@
 > 本文档由 GitNexus wiki 生成于 2026-10-25（minimax-MiniMax-M3，--lang chinese）。内容变化时请重新运行 `gitnexus wiki --lang chinese` 生成，勿手工改写。
 
-# MetadataRegistry4j — Wiki
+# MetadataRegistry — Wiki
 
-# MetadataRegistry4j
+# MetadataRegistry
 
-MetadataRegistry4j 是一个基于 **ISO/IEC 11179-3:2023** 的元数据注册中心，使用 Maven 多模块工程构建。它用于统一管理数据元、数据元概念、概念域、值域、标识、命名、定义和条目映射，并通过 Spring Boot REST API 与 Vue 3 前端提供访问能力。
+MetadataRegistry 是一个基于 **ISO/IEC 11179-3:2023** 的元数据注册中心，使用 Maven 多模块工程构建。它用于统一管理数据元、数据元概念、概念域、值域、标识、命名、定义和条目映射，并通过 Spring Boot REST API 与 Vue 3 前端提供访问能力。
 
 项目既包含标准领域模型，也提供数据集导入、扩展治理、模式提取和草案生成等配套能力。新成员通常应先阅读 [Root](root.md) 了解父工程、构建规则和协作约束，再从 [metadata-registry-common-facilities](metadata-registry-common-facilities.md) 进入领域模型。
 

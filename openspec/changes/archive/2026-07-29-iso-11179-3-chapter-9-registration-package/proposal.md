@@ -1,6 +1,6 @@
 ## Why
 
-当前 MetadataRegistry4j 的 Registration 元模型与 ISO/IEC 11179-3:2023 第9章（Registration package）已基本对齐，但仍有若干类与关联缺失。为支持完整的注册生命周期管理、约束治理与注册环境声明，需要补充缺失的元模型元素，使项目能够声称对第9章的注册合规性。
+当前 MetadataRegistry 的 Registration 元模型与 ISO/IEC 11179-3:2023 第9章（Registration package）已基本对齐，但仍有若干类与关联缺失。为支持完整的注册生命周期管理、约束治理与注册环境声明，需要补充缺失的元模型元素，使项目能够声称对第9章的注册合规性。
 
 ## What Changes
 

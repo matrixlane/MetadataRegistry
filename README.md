@@ -1,4 +1,4 @@
-# MetadataRegistry4j
+# MetadataRegistry
 
 基于 ISO/IEC 11179-3:2023 的元数据注册中心（Metadata Registry）。
 
@@ -7,7 +7,7 @@
 ## 项目结构
 
 ```
-MetadataRegistry4j/
+MetadataRegistry/
 ├── metadata-registry-common-facilities/      # ISO 11179-3 领域模型（Common Facilities）
 ├── metadata-registry-data-specification/     # ISO 11179-3 领域模型（Data Specification）
 ├── metadata-registry-data-set-registration/  # 数据集注册（占位）

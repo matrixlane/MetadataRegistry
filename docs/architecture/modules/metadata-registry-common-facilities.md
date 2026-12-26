@@ -8,7 +8,7 @@
 
 | 子模块 | 作用 |
 | --- | --- |
-| [`metadata-registry-common-facilities`](metadata-registry-common-facilities.md) | 定义 Maven 模块坐标、父工程继承关系及公共依赖边界。依赖版本和通用构建配置由 `metadata-registry4j-parent` 统一管理。 |
+| [`metadata-registry-common-facilities`](metadata-registry-common-facilities.md) | 定义 Maven 模块坐标、父工程继承关系及公共依赖边界。依赖版本和通用构建配置由 `metadata-registry-parent` 统一管理。 |
 | [`src`](src.md) | 承载公共领域模型及其类型关系，包括基础实体、预定义值类型、注册与标识模型、名称和定义模型。 |
 
 ## 模型协作方式

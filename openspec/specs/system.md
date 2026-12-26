@@ -1,8 +1,8 @@
-# MetadataRegistry4j 全局高级架构地图
+# MetadataRegistry 全局高级架构地图
 
 ## 项目定位
 
-**MetadataRegistry4j** 是 ISO/IEC 11179 元数据注册表（Metadata Registry）标准的 Java 实现，用于元数据项（Data Element、Value Domain、Concept 等）的注册、管理、映射与合规性检查。
+**MetadataRegistry** 是 ISO/IEC 11179 元数据注册表（Metadata Registry）标准的 Java 实现，用于元数据项（Data Element、Value Domain、Concept 等）的注册、管理、映射与合规性检查。
 
 ---
 
@@ -24,7 +24,7 @@
 ## 多模块架构
 
 ```
-metadata-registry4j-parent (pom)
+metadata-registry-parent (pom)
 │
 ├─ metadata-registry-common-facilities      ← ISO 11179 核心领域模型
 │     ├─ basicandcore          基础类与核心概念

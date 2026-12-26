@@ -4,7 +4,7 @@
 
 ## 模块定位
 
-`metadata-registry-ext` 是 `metadata-registry4j-parent` 下的 Maven 扩展模块，坐标为：
+`metadata-registry-ext` 是 `metadata-registry-parent` 下的 Maven 扩展模块，坐标为：
 
 | 属性 | 值 |
 |---|---|
@@ -71,7 +71,7 @@ flowchart LR
 | `assertj-core` | `test` | 提供流式断言和可读性较强的单元测试断言 |
 | `mockito-core` | `test` | 用于隔离依赖并模拟协作对象 |
 
-所有未显式指定版本的依赖均由父 POM 的依赖管理配置提供，具体版本应以 `metadata-registry4j-parent` 为准。
+所有未显式指定版本的依赖均由父 POM 的依赖管理配置提供，具体版本应以 `metadata-registry-parent` 为准。
 
 ### `provided` 依赖的运行时影响
 

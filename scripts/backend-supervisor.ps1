@@ -844,7 +844,7 @@ function Invoke-Supervisor {
     $hash = [Security.Cryptography.SHA256]::Create()
     try {
         $hashBytes = $hash.ComputeHash([Text.Encoding]::UTF8.GetBytes($script:ControlDir.ToLowerInvariant()))
-        $mutexName = 'Local\MetadataRegistry4j.BackendSupervisor.' + ([BitConverter]::ToString($hashBytes).Replace('-', '').Substring(0, 32))
+        $mutexName = 'Local\MetadataRegistry.BackendSupervisor.' + ([BitConverter]::ToString($hashBytes).Replace('-', '').Substring(0, 32))
     } finally {
         $hash.Dispose()
     }

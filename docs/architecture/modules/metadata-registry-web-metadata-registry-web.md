@@ -2,7 +2,7 @@
 
 # metadata-registry-web
 
-`metadata-registry-web` 是 MetadataRegistry4j 的 Spring Boot Web 应用模块，负责承载 REST API，并将元数据规范、数据集注册、条目映射等业务模块接入 Spring Web、Spring Security、Spring Data JPA、邮件及 OpenAPI 等基础设施工。
+`metadata-registry-web` 是 MetadataRegistry 的 Spring Boot Web 应用模块，负责承载 REST API，并将元数据规范、数据集注册、条目映射等业务模块接入 Spring Web、Spring Security、Spring Data JPA、邮件及 OpenAPI 等基础设施工。
 
 模块的 Maven 坐标为：
 
@@ -12,7 +12,7 @@
 <version>0.1.0-SNAPSHOT</version>
 ```
 
-其父工程是 `io.github.matrixlane:metadata-registry4j-parent:0.1.0-SNAPSHOT`。除显式声明的版本外，大部分 Spring Boot、数据库、MapStruct 和 JJWT 版本由父工程统一管理。
+其父工程是 `io.github.matrixlane:metadata-registry-parent:0.1.0-SNAPSHOT`。除显式声明的版本外，大部分 Spring Boot、数据库、MapStruct 和 JJWT 版本由父工程统一管理。
 
 ## 模块职责与边界
 

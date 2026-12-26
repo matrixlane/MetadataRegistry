@@ -1,6 +1,6 @@
 ## Why
 
-在 MetadataRegistry4j 中，指称（Designation）与定义（Definition）是 ISO/IEC 11179-3:2023 §8 Designation_and_Definition 包的核心概念，应作为 `Item` 抽象层的一部分被所有注册项复用。当前前端在创建数据元等注册项时，语言标识被设计成必填项，且每次都需要用户手动选择；而标准明确指出，当 `Registry_Specification.default_language` 已配置时，指称/定义的语言属性可以省略，由注册表默认语言自动推导。同时，来源文档（source）也不是必填项。这既增加了用户操作负担，也偏离了标准语义。
+在 MetadataRegistry 中，指称（Designation）与定义（Definition）是 ISO/IEC 11179-3:2023 §8 Designation_and_Definition 包的核心概念，应作为 `Item` 抽象层的一部分被所有注册项复用。当前前端在创建数据元等注册项时，语言标识被设计成必填项，且每次都需要用户手动选择；而标准明确指出，当 `Registry_Specification.default_language` 已配置时，指称/定义的语言属性可以省略，由注册表默认语言自动推导。同时，来源文档（source）也不是必填项。这既增加了用户操作负担，也偏离了标准语义。
 
 此外，指称/定义编辑器目前分散在 `MultilingualTextEditor`、`DesignationEditor`、`DefinitionEditor` 和 `DesignationDefinitionSection` 中，部分视图仍使用旧组件或未接入统一的默认语言能力，导致同一份 `Item` 抽象层语义在不同注册项创建流程中体验不一致。
 

@@ -2,7 +2,7 @@
 
 ## Context
 
-MetadataRegistry4j 是 Spring Boot 3.3.4（Java 17）多模块后端 + Vue 3 前端。数据元（`DataElement`）是薄实体，定义/指称/来源文档等挂在 `Item`→`Designation`/`Definition`/`ReferenceDocument` 继承关联结构上；写入统一走 `DataElementService.update()` → `ItemAdministrationService.applyDesignations/applyDefinitions()`，含版本快照。
+MetadataRegistry 是 Spring Boot 3.3.4（Java 17）多模块后端 + Vue 3 前端。数据元（`DataElement`）是薄实体，定义/指称/来源文档等挂在 `Item`→`Designation`/`Definition`/`ReferenceDocument` 继承关联结构上；写入统一走 `DataElementService.update()` → `ItemAdministrationService.applyDesignations/applyDefinitions()`，含版本快照。
 
 当前代码库中：**没有**任何外部进程调用（ProcessBuilder）、LLM SDK、`@EnableAsync`、任务轮询/SSE 基础设施；前端 axios 默认超时 30s。安全上 `/api/v1/**` 的 GET 需登录、写操作需 REGISTRAR/SUPER_ADMIN。配置惯例为 `application.yml` + `${ENV:default}`，并自动加载 `${user.home}/.metadata-registry/application-local.yml`。
 

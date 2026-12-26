@@ -2,7 +2,7 @@
 
 # metadata-registry-web
 
-`metadata-registry-web` 是 MetadataRegistry4j 的 Spring Boot Web 接入模块，负责将元数据规范、数据集注册、条目映射、权限控制及外部集成能力统一暴露为 REST API。模块基于 `/api/v1/**` 提供接口，并以 `ApiResponse<T>` 作为统一响应结构。
+`metadata-registry-web` 是 MetadataRegistry 的 Spring Boot Web 接入模块，负责将元数据规范、数据集注册、条目映射、权限控制及外部集成能力统一暴露为 REST API。模块基于 `/api/v1/**` 提供接口，并以 `ApiResponse<T>` 作为统一响应结构。
 
 ## 子模块分工
 

@@ -107,7 +107,7 @@
  
      private RegistrySpecificationRequest createRequest() {
          return new RegistrySpecificationRequest(
-                 "MetadataRegistry4j",
+                 "MetadataRegistry",
                  null, null, null, null,
                  "Unicode UTF-8",
                  null, null, null,
@@ -117,7 +117,7 @@
  
      private RegistrySpecificationResponse createResponse() {
          return new RegistrySpecificationResponse(
-                 RS_ID, "MetadataRegistry4j", null, null,
+                 RS_ID, "MetadataRegistry", null, null,
                  null, null, List.of(), "Unicode UTF-8", List.of(), null, null,
                  null, "ISO/IEC 11179-3:2023", null, null, null, null, null, null);
      }

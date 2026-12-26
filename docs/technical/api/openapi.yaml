@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: MetadataRegistry4j API
+  title: MetadataRegistry API
   description: 基于 ISO/IEC 11179 的企业元数据注册系统 REST API
   contact:
     name: MatrixLane

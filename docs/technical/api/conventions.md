@@ -1,6 +1,6 @@
 # API 约定
 
-本文档约定 MetadataRegistry4j REST API 的通用契约。逐端点的完整契约见本目录 [`openapi.json`](openapi.json)（构建时生成）与运行时的 Swagger UI（`/swagger-ui.html`）。
+本文档约定 MetadataRegistry REST API 的通用契约。逐端点的完整契约见本目录 [`openapi.json`](openapi.json)（构建时生成）与运行时的 Swagger UI（`/swagger-ui.html`）。
 
 ## 基础信息
 

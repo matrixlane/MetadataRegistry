@@ -5,11 +5,11 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>io.github.matrixlane</groupId>
-    <artifactId>metadata-registry4j-parent</artifactId>
+    <artifactId>metadata-registry-parent</artifactId>
     <version>0.1.0-SNAPSHOT</version>
     <packaging>pom</packaging>
 
-    <name>MetadataRegistry4j</name>
+    <name>MetadataRegistry</name>
     <description>Java port of the ISO/IEC 11179 metadata registry domain model.</description>
 
     <modules>

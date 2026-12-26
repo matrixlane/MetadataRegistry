@@ -4,7 +4,7 @@
 
 ## 模块定位
 
-Root 是 `MetadataRegistry4j` 仓库的构建、配置、运行与协作入口，不包含独立的 Java 业务包，也不生成可执行制品。它负责协调以下内容：
+Root 是 `MetadataRegistry` 仓库的构建、配置、运行与协作入口，不包含独立的 Java 业务包，也不生成可执行制品。它负责协调以下内容：
 
 - 定义整个 Maven 多模块工程及统一依赖版本。
 - 提供 Maven Wrapper，避免依赖本机预装 Maven。
@@ -59,7 +59,7 @@ flowchart LR
 
 ```xml
 <groupId>io.github.matrixlane</groupId>
-<artifactId>metadata-registry4j-parent</artifactId>
+<artifactId>metadata-registry-parent</artifactId>
 <version>0.1.0-SNAPSHOT</version>
 <packaging>pom</packaging>
 ```
