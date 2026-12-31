@@ -46,9 +46,9 @@ spring:
     # Flyway 检查 mdr.flyway_schema_history 会报 no such table: mdr.sqlite_master 启动失败。
     # 此处显式清空 schema 列表（profile 特定配置优先于导入配置）。
     schemas: []
-    # 外部导入配置为 SQL Server 设定了 default-schema: ext；SQLite 无 schema 概念，
-    # 显式置空避免 Flyway 把 SQLite 历史表指向不存在的 ext schema。
-    default-schema: ${FLYWAY_DEFAULT_SCHEMA:}
+    # SQLite 重启时 Flyway 需要明确的 main，空字符串会查询不存在的 ""."sqlite_master"。
+    # 独立数据库由本地数据源配置覆盖为 ext。
+    default-schema: ${FLYWAY_DEFAULT_SCHEMA:main}
     # 基线版本默认继承 application.yml 的 20260918002（无 Flyway 历史但有业务表的
     # 旧 ddl-auto 库，经 baseline-on-migrate 走幂等守卫迁移兼容链）。
     # 全新空库由 FreshDatabaseEnvironmentPostProcessor 识别后改为以共同基线
@@ -61,4 +61,4 @@ app:
     # 个人版生产部署开启"初始化阶段数据库依赖延后"（init-phase-database-free）。
     enabled: true
   cors:
-    allowed-origins: ${CORS_ORIGINS:http://localhost:5173}
+    allowed-origins: ${CORS_ORIGINS:http://localhost:18101}

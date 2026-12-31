@@ -2,6 +2,7 @@ package io.github.matrixlane.metadataregistry.web.service;
 
 import io.github.matrixlane.metadataregistry.commonfacilities.basicandcore.predefinedtypes.Text;
 import io.github.matrixlane.metadataregistry.commonfacilities.designationanddefinition.NamingConvention;
+import io.github.matrixlane.metadataregistry.commonfacilities.registration.RegistrationStatus;
 import io.github.matrixlane.metadataregistry.web.common.ResourceNotFoundException;
 import io.github.matrixlane.metadataregistry.web.dto.namingconvention.NamingConventionRequest;
 import io.github.matrixlane.metadataregistry.web.dto.namingconvention.NamingConventionResponse;
@@ -15,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -28,7 +30,16 @@ public class NamingConventionService {
 
     @Transactional(readOnly = true)
     public Page<NamingConventionResponse> list(String keyword, Pageable pageable) {
+        return list(keyword, List.of(), pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<NamingConventionResponse> list(String keyword, List<RegistrationStatus> statuses, Pageable pageable) {
         Specification<NamingConvention> spec = byKeyword(keyword);
+        Specification<NamingConvention> statusSpec = ItemListFilters.byRegistrationStatuses(statuses);
+        if (statusSpec != null) {
+            spec = (spec == null) ? statusSpec : spec.and(statusSpec);
+        }
         return ItemListSorts.findAll(repository, spec, pageable).map(this::toResponse);
     }
 

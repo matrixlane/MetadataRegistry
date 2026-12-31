@@ -5,12 +5,12 @@
     <div class="system-body">
       <!-- 一级平面菜单：通用 / 用户管理 / 数据库设置 / 危险区域 -->
       <el-menu class="system-nav" :default-active="activeMenu" router>
-        <el-menu-item index="/system/general" data-testid="system-nav-general">
+        <el-menu-item v-if="auth.canManageUsers" index="/system/general" data-testid="system-nav-general">
           {{ $t('systemSettings.nav.general') }}
         </el-menu-item>
         <!-- 用户管理仅团队版有意义：个人版单用户免登录，不存在多账号管理 -->
         <el-menu-item
-          v-if="auth.edition !== 'PERSONAL'"
+          v-if="auth.canManageUsers"
           index="/system/users"
           data-testid="system-nav-users"
         >

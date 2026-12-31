@@ -81,7 +81,8 @@ class PersonalEditionAuthenticationFilterTest {
     void personalEditionWithoutBearer_authenticatesAsImplicitAdmin() throws Exception {
         when(systemSettingService.getEdition()).thenReturn(DeploymentEdition.PERSONAL);
         Account admin = admin();
-        when(accountRepository.findFirstBySysRole(SystemRole.SUPER_ADMIN)).thenReturn(java.util.Optional.of(admin));
+        when(systemSettingService.isInitialized()).thenReturn(true);
+        when(accountRepository.personalOwner()).thenReturn(java.util.Optional.of(admin));
 
         filter().doFilterInternal(request, response, filterChain);
 
@@ -108,7 +109,8 @@ class PersonalEditionAuthenticationFilterTest {
     void personalEditionBoundContact_addsSubmitterRole() throws Exception {
         when(systemSettingService.getEdition()).thenReturn(DeploymentEdition.PERSONAL);
         Account admin = admin();
-        when(accountRepository.findFirstBySysRole(SystemRole.SUPER_ADMIN)).thenReturn(java.util.Optional.of(admin));
+        when(systemSettingService.isInitialized()).thenReturn(true);
+        when(accountRepository.personalOwner()).thenReturn(java.util.Optional.of(admin));
         when(contactAccountService.hasAnyContact(admin.getId())).thenReturn(true);
 
         filter().doFilterInternal(request, response, filterChain);
@@ -126,7 +128,8 @@ class PersonalEditionAuthenticationFilterTest {
         when(request.getHeader("Authorization")).thenReturn("Bearer stale-token");
         when(systemSettingService.getEdition()).thenReturn(DeploymentEdition.PERSONAL);
         Account admin = admin();
-        when(accountRepository.findFirstBySysRole(SystemRole.SUPER_ADMIN)).thenReturn(java.util.Optional.of(admin));
+        when(systemSettingService.isInitialized()).thenReturn(true);
+        when(accountRepository.personalOwner()).thenReturn(java.util.Optional.of(admin));
 
         // 底层请求确实携带旧令牌（stub 被读取，避免 strict-stub 误判；同时证明包装层确实"隐藏"）
         assertThat(request.getHeader("Authorization")).isEqualTo("Bearer stale-token");
@@ -155,17 +158,24 @@ class PersonalEditionAuthenticationFilterTest {
 
     @Test
     void uninitializedPersonalEditionWithoutAdmin_remainsAnonymous() throws Exception {
-        // 未初始化（无 SUPER_ADMIN 业务数据）：保持匿名，由未初始化访问控制返回 499；
-        // 个人版下仍走隐藏 Authorization 的包装请求
         when(systemSettingService.getEdition()).thenReturn(DeploymentEdition.PERSONAL);
-        when(accountRepository.findFirstBySysRole(SystemRole.SUPER_ADMIN)).thenReturn(java.util.Optional.empty());
-
         filter().doFilterInternal(request, response, filterChain);
-
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
-        HttpServletRequest passed = capturedRequest();
-        assertThat(passed).isNotSameAs(request);
-        assertThat(passed.getHeader("Authorization")).isNull();
+        verifyNoInteractions(accountRepository);
+    }
+
+    @Test
+    void fallbackRequiresExactlyOneAdministrator() {
+        var original = admin();
+        var other = admin();
+        when(accountRepository.personalOwner()).thenCallRealMethod();
+        when(accountRepository.findByUsername("admin")).thenReturn(java.util.Optional.of(original), java.util.Optional.empty());
+        assertThat(accountRepository.personalOwner()).contains(original);
+        when(accountRepository.findTop2BySysRole(SystemRole.SUPER_ADMIN))
+                .thenReturn(List.of(other), List.of(original, other), List.of());
+        assertThat(accountRepository.personalOwner()).contains(other);
+        assertThat(accountRepository.personalOwner()).isEmpty();
+        assertThat(accountRepository.personalOwner()).isEmpty();
     }
 
     @Test

@@ -1,11 +1,13 @@
 
 package io.github.matrixlane.metadataregistry.web.controller;
 
+import io.github.matrixlane.metadataregistry.commonfacilities.registration.RegistrationStatus;
 import io.github.matrixlane.metadataregistry.web.common.ApiResponse;
 import io.github.matrixlane.metadataregistry.web.common.PageResponse;
 import io.github.matrixlane.metadataregistry.web.dto.namingconvention.NamingConventionRequest;
 import io.github.matrixlane.metadataregistry.web.dto.namingconvention.NamingConventionResponse;
 import io.github.matrixlane.metadataregistry.web.service.NamingConventionService;
+import io.github.matrixlane.metadataregistry.web.service.ItemListFilters;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -21,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -35,8 +38,13 @@ public class NamingConventionController {
     @Operation(summary = "分页列出命名规范")
     public ApiResponse<PageResponse<NamingConventionResponse>> list(
             @RequestParam(required = false) String q,
+            @RequestParam(required = false) String status,
             Pageable pageable) {
-        return ApiResponse.ok(PageResponse.of(service.list(q, pageable)));
+        List<RegistrationStatus> statuses = ItemListFilters.parseRegistrationStatuses(status);
+        if (statuses.isEmpty()) {
+            return ApiResponse.ok(PageResponse.of(service.list(q, pageable)));
+        }
+        return ApiResponse.ok(PageResponse.of(service.list(q, statuses, pageable)));
     }
 
     @GetMapping("/{id}")

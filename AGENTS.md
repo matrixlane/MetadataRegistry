@@ -1,8 +1,8 @@
 <!-- openspec:start -->
 
-# superpowers-openspec-team-skills 流程强制启用规则
+# superpowers-openspec-superpowers-workflow 流程强制启用规则
 
-本项目默认采用 Superpowers + OpenSpec + Superpowers 端到端方式推进功能开发。当任务涉及以下内容时，**必须**先使用 `superpowers-openspec-superpowers-workflow` 完成需求澄清、OpenSpec 提案、设计、规范与任务拆分，经确认后再进入实现，完成后归档：
+本项目默认采用 Superpowers + OpenSpec + Superpowers 端到端方式推进功能开发。以下任务**必须**使用 `superpowers-openspec-superpowers-workflow`，并按下方执行要求推进。
 
 1. 新增业务功能或新 API / 新模块
 2. 数据模型、元模型、注册项结构变更
@@ -19,13 +19,18 @@
 
 ## 执行要求
 
-- 若任务命中强制范围，先调用 `superpowers-openspec-superpowers-workflow` 技能；各 Agent 按自身支持的方式激活（Kimi Code CLI / Codex 按技能名调用，Claude Code 使用对应 slash command）
+- 若任务命中强制范围，先调用 `superpowers-openspec-superpowers-workflow` 技能；各 Agent 按自身支持的方式激活（Antigravity / Codex / Kimi Code CLI 按技能名调用，Claude Code 使用对应 slash command）。
+- 本项目的阶段确认规则优先于技能默认流程和 `openspec/config.yaml` 中的工作流说明。任务汇总、进入开发和进入代码审查均无需用户确认，不等待 `continue-dev` 或 `continue-review`。
+  1. Superpowers 探索与澄清 → 方案对比 → 写入 `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md` 并获用户确认。
+  2. 依次生成 OpenSpec 产物（`proposal.md` / `design.md` / `specs/.../spec.md` / `tasks.md`），向用户汇总任务后自动继续，不使用 OpenSpec apply。
+  3. 自动进入 Superpowers 开发流程，将实施计划写入 `docs/superpowers/plans/YYYY-MM-DD-<topic>.md`，并以 TDD 实现与验证。
+  4. 每项新 spec 完成开发并通过 TDD 验证后，必须自动使用 Playwright 执行冒烟测试，按该 spec 的验收场景验证关键操作及预期结果。纯后端变更可使用 Playwright 的 API 测试能力。
+  5. 涉及前端变更时，Playwright 冒烟测试通过后，还必须使用内置浏览器验证实际页面布局、交互体验和关键业务流程。无前端变更时跳过此步。
+  6. 记录各项验证的测试路径和实际结果。失败时修复并复测，无法执行时报告阻塞原因，不得标记为通过。所有适用的验证通过后，自动进入代码审查。
+  7. 审查完成后向用户汇报结果，等待用户确认 `continue-archive` 后再执行 OpenSpec 归档。
+- 如用户对范围有异议，以用户当次明确指令为准。
 
-- 在启动实现前，向用户确认 OpenSpec 产出（proposal / design / specs / tasks）已完成
-
-- 如用户对范围有异议，以用户当次明确指令为准
-  
-  <!-- openspec:end -->
+<!-- openspec:end -->
 
 > **标准原文核对统一入口**：本文件中凡要求"核对标准原文 / 标准条款依据"处（标准依据表述规则、实体继承规则、正交链完整性规则等），统一调用用户级技能 `mdr-requirements`（Milvus `mdr_iso11179` 集合 BM25+向量双路检索；需精确页码或 Milvus 不可用时回退本地 PDF `ISO/IEC 11179 标准原文目录`）。
 
@@ -108,7 +113,7 @@ ISO/IEC 11179 元模型中，**受管链与内容链是两条正交的链**，�
 
 登录要求按部署版本区分：**个人版（PERSONAL）无账号密码概念**——`PersonalEditionAuthenticationFilter` 对未认证请求自动装载系统唯一 SUPER_ADMIN 隐式主体（无密码、强制改密/498 拦截不触发），Agent 冒烟/E2E 直接请求即可，无需登录；**只有团队版（TEAM）需要账号密码登录**，适用下列规则。
 
-> 本机当前部署（localhost:8081，SQL Server 库）运行在个人版下。Agent 以后测试系统直接调用 API，**不需要账号登录，也不要再创建测试账号**；既有的 `agent-uitest` 测试账号已于 2026-10-13 删除。
+> 本机当前部署（localhost:18001，个人版）无需账号登录。Agent 以后测试系统直接调用 API，**不需要账号登录，也不要再创建测试账号**；既有的 `agent-uitest` 测试账号已于 2026-10-13 删除。
 
 Coding Agent 需要登录系统（API 冒烟、E2E、手工验证）时，**必须自己创建一个专用 Admin 测试账户**，严禁使用超级管理员应急码（`emergency-code.txt`）登录。
 

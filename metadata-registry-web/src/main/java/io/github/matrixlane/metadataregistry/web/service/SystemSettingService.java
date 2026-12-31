@@ -1,5 +1,6 @@
 package io.github.matrixlane.metadataregistry.web.service;
 
+import io.github.matrixlane.metadataregistry.web.edition.EditionCapability;
 import io.github.matrixlane.metadataregistry.web.edition.DeploymentEdition;
 import io.github.matrixlane.metadataregistry.web.entity.SystemSetting;
 import io.github.matrixlane.metadataregistry.web.repository.SystemSettingRepository;
@@ -58,24 +59,30 @@ public class SystemSettingService {
 
     @Transactional(readOnly = true)
     public boolean isNewUserRequireAudit() {
+        EditionCapability.USER_MANAGEMENT.require(this);
         return repository.findById(KEY_NEW_USER_REQUIRE_AUDIT)
                 .map(setting -> "true".equalsIgnoreCase(setting.getValue()))
                 .orElse(false);
     }
 
     public void setNewUserRequireAudit(boolean requireAudit) {
+        EditionCapability.USER_MANAGEMENT.require(this);
         SystemSetting setting = new SystemSetting(KEY_NEW_USER_REQUIRE_AUDIT, String.valueOf(requireAudit));
         repository.save(setting);
     }
 
     @Transactional(readOnly = true)
     public boolean isAllowUserRegistration() {
+        if (!EditionCapability.available(isInitialized(), getEdition()).contains(EditionCapability.USER_MANAGEMENT)) {
+            return false;
+        }
         return repository.findById(KEY_ALLOW_USER_REGISTRATION)
                 .map(setting -> "true".equalsIgnoreCase(setting.getValue()))
                 .orElse(true);
     }
 
     public void setAllowUserRegistration(boolean allowRegistration) {
+        EditionCapability.USER_MANAGEMENT.require(this);
         SystemSetting setting = new SystemSetting(KEY_ALLOW_USER_REGISTRATION, String.valueOf(allowRegistration));
         repository.save(setting);
     }

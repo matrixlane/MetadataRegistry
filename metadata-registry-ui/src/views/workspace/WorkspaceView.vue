@@ -32,11 +32,22 @@
         :can-edit="false"
         :can-delete="false"
         :show-action="true"
-        :action-width="280"
+        :action-width="320"
         @selection-change="onSelectionChange"
       >
         <template #columns>
-          <el-table-column prop="label" :label="$t('workspace.columns.name')" min-width="180" />
+          <el-table-column prop="label" :label="$t('workspace.columns.name')" min-width="180">
+            <template #default="{ row }">
+              <el-button
+                link
+                type="primary"
+                class="workspace-name-link"
+                @click.stop="openDetail(row)"
+              >
+                {{ row.label || '—' }}
+              </el-button>
+            </template>
+          </el-table-column>
           <el-table-column prop="itemType" :label="$t('workspace.columns.type')" width="140">
             <template #default="{ row }">
               {{ typeLabel(row.itemType) }}
@@ -58,25 +69,44 @@
         </template>
         <template #actions="{ row }">
           <el-button
+            size="small"
+            type="primary"
+            text
+            data-testid="row-detail"
+            @click.stop="openDetail(row)"
+          >
+            {{ $t('workspace.actions.detail') }}
+          </el-button>
+          <el-tooltip
             v-if="row.flags?.canSubmit"
-            size="small"
-            type="primary"
-            text
-            data-testid="row-submit"
-            @click="openSubmit(row)"
+            :content="$t('workspace.tooltips.submit')"
+            placement="top"
           >
-            {{ $t('workspace.actions.submit') }}
-          </el-button>
-          <el-button
+            <el-button
+              size="small"
+              type="primary"
+              text
+              data-testid="row-submit"
+              @click="openSubmit(row)"
+            >
+              {{ $t('workspace.actions.submit') }}
+            </el-button>
+          </el-tooltip>
+          <el-tooltip
             v-if="row.flags?.canRequestCandidate"
-            size="small"
-            type="primary"
-            text
-            data-testid="row-request-candidate"
-            @click="openRequestCandidate(row)"
+            :content="$t('workspace.tooltips.requestCandidate')"
+            placement="top"
           >
-            {{ $t('workspace.actions.requestCandidate') }}
-          </el-button>
+            <el-button
+              size="small"
+              :type="row.flags?.canSubmit ? 'default' : 'primary'"
+              text
+              data-testid="row-request-candidate"
+              @click="openRequestCandidate(row)"
+            >
+              {{ $t('workspace.actions.requestCandidate') }}
+            </el-button>
+          </el-tooltip>
           <el-button
             v-if="row.flags?.canRequestQualification"
             size="small"
@@ -118,6 +148,7 @@
             {{ $t('workspace.actions.rollback') }}
           </el-button>
           <el-button
+            v-if="canReviseRow(row)"
             size="small"
             type="primary"
             text
@@ -148,25 +179,33 @@
       @confirm="onPickerConfirm"
     />
 
-    <!-- 修订：复用 ItemFormDialog -->
-    <ItemFormDialog
-      ref="dialogRef"
-      :item-type="reviseItemType"
-      :submit-fn="reviseSubmitFn"
-      @success="refreshAll"
+    <!-- 元数据详情抽屉（审核前查看完整详情） -->
+    <el-drawer
+      v-model="detailVisible"
+      :title="detailTitle"
+      size="880px"
+      destroy-on-close
+      class="workspace-detail-drawer"
     >
-      <template #fields />
-    </ItemFormDialog>
+      <MetadataDetailView
+        v-if="detailItemId"
+        :key="detailItemId"
+        :item-id="detailItemId"
+        embedded
+        @close="detailVisible = false"
+      />
+    </el-drawer>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
+import { useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { TopRight } from '@element-plus/icons-vue';
 import DataTablePage from '@/components/DataTablePage.vue';
-import ItemFormDialog from '@/components/ItemFormDialog.vue';
+import MetadataDetailView from '@/views/data-dictionary/MetadataDetailView.vue';
 import SubmissionRecordPicker from './SubmissionRecordPicker.vue';
 import { useWorkspaceBadge } from '@/composables/useWorkspaceBadge';
 import { useActiveRegistrar } from '@/composables/useActiveRegistrar';
@@ -176,19 +215,6 @@ import {
   myContactApi,
   registrationProcessApi,
   administeredItemApi,
-  dataElementApi,
-  dataElementConceptApi,
-  conceptualDomainApi,
-  valueDomainApi,
-  objectClassApi,
-  propertyApi,
-  dataTypeApi,
-  dataTypeSchemeApi,
-  unitOfMeasureApi,
-  measureClassApi,
-  dimensionalityApi,
-  valueMeaningApi,
-  contextApi,
 } from '@/api/resources';
 import type {
   PageQuery,
@@ -201,7 +227,8 @@ import type {
   ElTagType,
 } from '@/types/common';
 
-const { t } = useI18n();
+const { t, te } = useI18n();
+const router = useRouter();
 const { refresh: refreshBadge } = useWorkspaceBadge();
 
 const activeTab = ref<WorkspaceItemView>('DRAFTS');
@@ -209,7 +236,9 @@ const summary = ref<WorkspaceSummaryResponse>({ drafts: 0, pending: 0, rejected:
 const summaryLoading = ref(false);
 const tableRef = ref<InstanceType<typeof DataTablePage>>();
 const pickerRef = ref<InstanceType<typeof SubmissionRecordPicker>>();
-const dialogRef = ref<InstanceType<typeof ItemFormDialog>>();
+const detailVisible = ref(false);
+const detailItemId = ref<string | null>(null);
+const detailTitle = ref('');
 const selectedRows = ref<WorkspaceItemResponse[]>([]);
 const pickerMode = ref<'submit-single' | 'submit-batch' | 'request-candidate'>('submit-single');
 const pickerTargetRow = ref<WorkspaceItemResponse | null>(null);
@@ -224,25 +253,68 @@ const selectedSubmittableIds = computed(() =>
   selectedRows.value.filter((r) => r.flags?.canSubmit).map((r) => r.itemId)
 );
 
-const ITEM_TYPE_MAP: Record<string, { labelKey: string; itemTypeKey: string; api: { get: (id: string) => Promise<unknown>; update: (id: string, data: Record<string, unknown>) => Promise<unknown>; create: (data: Record<string, unknown>) => Promise<unknown> } }> = {
-  DataElement: { labelKey: 'meta.itemType.dataElement', itemTypeKey: 'dataElement', api: dataElementApi },
-  DataElementConcept: { labelKey: 'meta.itemType.dataElementConcept', itemTypeKey: 'dataElementConcept', api: dataElementConceptApi },
-  ConceptualDomain: { labelKey: 'meta.itemType.conceptualDomain', itemTypeKey: 'conceptualDomain', api: conceptualDomainApi },
-  ValueDomain: { labelKey: 'meta.itemType.valueDomain', itemTypeKey: 'valueDomain', api: valueDomainApi },
-  ObjectClass: { labelKey: 'meta.itemType.objectClass', itemTypeKey: 'objectClass', api: objectClassApi },
-  Property: { labelKey: 'meta.itemType.property', itemTypeKey: 'property', api: propertyApi },
-  DataType: { labelKey: 'meta.itemType.dataType', itemTypeKey: 'dataType', api: dataTypeApi },
-  DataTypeScheme: { labelKey: 'meta.itemType.dataTypeScheme', itemTypeKey: 'dataTypeScheme', api: dataTypeSchemeApi },
-  UnitOfMeasure: { labelKey: 'meta.itemType.unitOfMeasure', itemTypeKey: 'unitOfMeasure', api: unitOfMeasureApi },
-  MeasureClass: { labelKey: 'meta.itemType.measureClass', itemTypeKey: 'measureClass', api: measureClassApi },
-  Dimensionality: { labelKey: 'meta.itemType.dimensionality', itemTypeKey: 'dimensionality', api: dimensionalityApi },
-  ValueMeaning: { labelKey: 'meta.itemType.valueMeaning', itemTypeKey: 'valueMeaning', api: valueMeaningApi },
-  Context: { labelKey: 'meta.itemType.context', itemTypeKey: 'context', api: contextApi },
+const ITEM_TYPE_MAP: Record<string, { labelKey: string; routePath: string }> = {
+  DataElement: { labelKey: 'meta.itemType.dataElement', routePath: '/data-elements' },
+  DataElementConcept: { labelKey: 'meta.itemType.dataElementConcept', routePath: '/data-element-concepts' },
+  ConceptualDomain: { labelKey: 'meta.itemType.conceptualDomain', routePath: '/conceptual-domains' },
+  ValueDomain: { labelKey: 'meta.itemType.valueDomain', routePath: '/value-domains' },
+  ObjectClass: { labelKey: 'meta.itemType.objectClass', routePath: '/object-classes' },
+  Property: { labelKey: 'meta.itemType.property', routePath: '/properties' },
+  DataType: { labelKey: 'meta.itemType.dataType', routePath: '/data-types' },
+  DataTypeScheme: { labelKey: 'meta.itemType.dataTypeScheme', routePath: '/data-type-schemes' },
+  UnitOfMeasure: { labelKey: 'meta.itemType.unitOfMeasure', routePath: '/units-of-measure' },
+  MeasureClass: { labelKey: 'meta.itemType.measureClass', routePath: '/measure-classes' },
+  Dimensionality: { labelKey: 'meta.itemType.dimensionality', routePath: '/dimensionality' },
+  ValueMeaning: { labelKey: 'meta.itemType.valueMeaning', routePath: '/value-meanings' },
+  Context: { labelKey: 'meta.itemType.context', routePath: '/contexts' },
 };
 
+const SUBCLASS_TO_CANONICAL: Record<string, string> = {
+  DescribedConceptualDomain: 'ConceptualDomain',
+  EnumeratedConceptualDomain: 'ConceptualDomain',
+  LocalEnumeratedConceptualDomain: 'ConceptualDomain',
+  ReferenceEnumeratedConceptualDomain: 'ConceptualDomain',
+  DescribedValueDomain: 'ValueDomain',
+  EnumeratedValueDomain: 'ValueDomain',
+  LocalEnumeratedValueDomain: 'ValueDomain',
+  ReferenceEnumeratedValueDomain: 'ValueDomain',
+};
+
+function normalizeTypeKey(value: string): string {
+  return value.replace(/[\s_-]/g, '').toLowerCase();
+}
+
+const ITEM_TYPE_LOOKUP: Record<string, string> = (() => {
+  const out: Record<string, string> = {};
+  for (const canonical of Object.keys(ITEM_TYPE_MAP)) {
+    out[normalizeTypeKey(canonical)] = canonical;
+  }
+  for (const [sub, canonical] of Object.entries(SUBCLASS_TO_CANONICAL)) {
+    out[normalizeTypeKey(sub)] = canonical;
+  }
+  return out;
+})();
+
+function canonicalItemType(itemType?: string | null): string | null {
+  if (!itemType) return null;
+  return ITEM_TYPE_LOOKUP[normalizeTypeKey(itemType)] || null;
+}
+
 function typeLabel(itemType?: string | null): string {
-  if (!itemType) return '—';
-  return t(ITEM_TYPE_MAP[itemType]?.labelKey || '', itemType);
+  const canonical = canonicalItemType(itemType);
+  if (canonical) return t(ITEM_TYPE_MAP[canonical].labelKey);
+  return itemType || '—';
+}
+
+function canReviseRow(row: WorkspaceItemResponse): boolean {
+  return activeTab.value !== 'PENDING' && canonicalItemType(row.itemType) !== null;
+}
+
+function openDetail(row: WorkspaceItemResponse) {
+  if (!row?.itemId) return;
+  detailItemId.value = row.itemId;
+  detailTitle.value = row.label || t('workspace.detailDrawerTitle');
+  detailVisible.value = true;
 }
 
 function registrationStatusType(status?: RegistrationStatus | string | null): ElTagType | undefined {
@@ -269,8 +341,8 @@ function administrativeStatusKey(value?: string | null): string | undefined {
 function administrativeStatusLabel(value?: string | null): string {
   if (!value) return '—';
   const key = administrativeStatusKey(value);
-  const mapped = key ? t('administrativeStatus.' + key, '') : '';
-  return mapped || value;
+  const i18nKey = key ? 'administrativeStatus.' + key : '';
+  return i18nKey && te(i18nKey) ? t(i18nKey) : value;
 }
 
 function fetchItems(params: Record<string, unknown>) {
@@ -418,7 +490,7 @@ async function onPickerConfirm(submission: SubmissionInfo) {
 
 async function requestQualification(row: WorkspaceItemResponse) {
   try {
-    await administeredItemApi.requestQualification(row.itemId);
+    await administeredItemApi.requestQualification(row.administeredItemId);
     ElMessage.success(t('workspace.actions.requestQualification') + t('common.saveSuccess'));
     refreshAll();
   } catch {
@@ -428,13 +500,13 @@ async function requestQualification(row: WorkspaceItemResponse) {
 
 async function approve(row: WorkspaceItemResponse) {
   try {
-    const transitions = await registrationProcessApi.availableTransitions(row.itemId);
+    const transitions = await registrationProcessApi.availableTransitions(row.administeredItemId);
     const approvable = transitions.find((tr) => tr.canApprove);
     if (!approvable) {
       ElMessage.warning(t('administeredItem.noTransitions'));
       return;
     }
-    await registrationProcessApi.approve(row.itemId, approvable.to);
+    await registrationProcessApi.approve(row.administeredItemId, approvable.to);
     ElMessage.success(t('workspace.approveSuccess'));
     refreshAll();
   } catch {
@@ -445,7 +517,7 @@ async function approve(row: WorkspaceItemResponse) {
 async function reject(row: WorkspaceItemResponse) {
   try {
     await ElMessageBox.confirm(t('workspace.rejectConfirmMessage'), t('workspace.rejectConfirmTitle'), { type: 'warning' });
-    await administeredItemApi.reject(row.itemId, '');
+    await administeredItemApi.reject(row.administeredItemId, '');
     ElMessage.success(t('workspace.rejectSuccess'));
     refreshAll();
   } catch (err: any) {
@@ -468,37 +540,20 @@ async function rollback(row: WorkspaceItemResponse) {
   }
 }
 
-// ── 修订 ──────────────────────────────────────────────────────────────────
-
-const reviseType = ref<{ itemTypeKey: string; submitFn: (data: Record<string, unknown>) => Promise<any> } | null>(null);
-
-const reviseItemType = computed(() => reviseType.value?.itemTypeKey || 'dataElement');
-const reviseSubmitFn = computed(() =>
-  reviseType.value?.submitFn ||
-  (() => {
-    ElMessage.error(t('common.unknownEntry'));
-    return Promise.reject(new Error('No revise type selected'));
-  })
-);
+// ── 修订：进入对应模块原生编辑弹窗（完整业务字段与校验；保存由后端钩子置为 DRAFT）──
 
 async function revise(row: WorkspaceItemResponse) {
-  const mapping = ITEM_TYPE_MAP[row.itemType];
+  const canonical = canonicalItemType(row.itemType);
+  const mapping = canonical ? ITEM_TYPE_MAP[canonical] : null;
   if (!mapping) {
     ElMessage.error(t('common.unknownEntry'));
     return;
   }
-  try {
-    const fullItem = (await mapping.api.get(row.itemId)) as Record<string, unknown>;
-    reviseType.value = {
-      itemTypeKey: mapping.itemTypeKey,
-      submitFn: (data: Record<string, unknown>) =>
-        data.id ? mapping.api.update(data.id as string, data) : mapping.api.create(data),
-    };
-    await new Promise<void>((resolve) => setTimeout(resolve, 0));
-    await dialogRef.value?.open(fullItem);
-  } catch {
-    ElMessage.error(t('workspace.loadItemsError'));
-  }
+  detailVisible.value = false;
+  await router.push({
+    path: mapping.routePath,
+    query: { edit: row.itemId },
+  });
 }
 </script>
 

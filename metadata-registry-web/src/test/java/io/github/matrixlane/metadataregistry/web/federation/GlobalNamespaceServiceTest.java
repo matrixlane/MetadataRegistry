@@ -102,6 +102,7 @@ class GlobalNamespaceServiceTest {
         verify(identifierStrategyConfigRepository).save(configCaptor.capture());
         assertThat(configCaptor.getValue().getStrategyType()).isEqualTo("UUID");
         assertThat(configCaptor.getValue().getNamespace()).isSameAs(global);
+        assertThat(configCaptor.getValue().getCreatedAt()).isNotNull();
 
         // 再次调用：复用既有单例，绝不新建第二个
         when(namespaceRepository.findBySchemeReference(GlobalNamespaceService.GLOBAL_NAMESPACE_SCHEME))

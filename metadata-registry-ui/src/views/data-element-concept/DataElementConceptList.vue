@@ -23,7 +23,7 @@
         </el-table-column>
         <el-table-column prop="objectClassLabel" label="对象类" />
         <el-table-column prop="propertyLabel" label="特性" />
-        <el-table-column prop="meta.registrationStatus" label="状态" width="120">
+        <el-table-column prop="meta.registrationStatus" column-key="status" label="状态" width="120" :filters="statusFilters">
           <template #default="{ row }">
             <el-tag size="small">{{ (row.meta?.registrationStatus ? $t('registrationStatus.' + row.meta.registrationStatus) : '-') }}</el-tag>
           </template>
@@ -78,13 +78,18 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { buildRegistrationStatusFilters } from '@/constants/registrationStatus';
 import { dataElementConceptApi } from '@/api/resources';
 import DataTablePage from '@/components/DataTablePage.vue';
 import ItemFormDialog from '@/components/ItemFormDialog.vue';
+import { useAutoOpenEdit } from '@/composables/useAutoOpenEdit';
 import SmartItemPicker from '@/components/SmartItemPicker.vue';
 import ItemAssociationsPanel, { type AssociationPanelSection } from '@/components/ItemAssociationsPanel.vue';
 
+const { t } = useI18n();
+const statusFilters = computed(() => buildRegistrationStatusFilters(t));
 const tableRef = ref<InstanceType<typeof DataTablePage>>();
 
 /** data_element_meaning（§7.6.3.2）：关联到本数据元概念的数据元（0..*）。 */
@@ -123,4 +128,8 @@ async function handleCreate() {
 async function handleEdit(row: Record<string, unknown>) {
   await dialog.value?.open(row);
 }
+useAutoOpenEdit(async (id) => {
+  const detail = await dataElementConceptApi.get(id);
+  await handleEdit(detail as Record<string, any>);
+});
 </script>

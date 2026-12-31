@@ -9,7 +9,7 @@
     <div v-else-if="error" class="error-state">
       <el-result icon="error" title="加载失败" :sub-title="error">
         <template #extra>
-          <el-button type="primary" @click="router.back()">返回</el-button>
+          <el-button type="primary" @click="embedded ? emit('close') : router.back()">返回</el-button>
         </template>
       </el-result>
     </div>
@@ -17,7 +17,7 @@
     <!-- Detail content -->
     <template v-else-if="item">
       <!-- Breadcrumb -->
-      <div class="breadcrumb-bar">
+      <div v-if="!embedded" class="breadcrumb-bar">
         <el-breadcrumb>
           <el-breadcrumb-item :to="{ name: 'DataDictionary' }">
             数据字典
@@ -237,15 +237,14 @@
           </el-table>
         </template>
       </div>
-*** End of File
 
       <!-- Tab content: Version History -->
       <div v-show="activeTab === 'versions'" class="tab-content">
-        <VersionHistoryTimeline :item-id="item.id" />
+        <VersionHistoryTimeline :item-id="item.itemId || item.id" />
       </div>
 
       <!-- Actions -->
-      <div class="action-bar">
+      <div v-if="!embedded" class="action-bar">
         <el-button @click="router.back()">返回列表</el-button>
       </div>
     </template>
@@ -253,13 +252,23 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { InfoFilled, Files } from '@element-plus/icons-vue';
 import { metadataSearchApi, itemRelationshipApi } from '@/api/resources';
 import { administeredItemApi } from '@/api/resources';
 import type { ItemRelationshipResponse } from '@/types/common';
 import VersionHistoryTimeline from '@/components/VersionHistoryTimeline.vue';
+
+const props = withDefaults(defineProps<{
+  itemId?: string;
+  embedded?: boolean;
+}>(), {
+  itemId: undefined,
+  embedded: false,
+});
+
+const emit = defineEmits<{ close: [] }>();
 
 const route = useRoute();
 const router = useRouter();
@@ -277,11 +286,22 @@ const entityTypes = [
   { value: 'ObjectClass', label: '对象类' },
   { value: 'Property', label: '特性' },
   { value: 'ConceptualDomain', label: '概念域' },
+  { value: 'DescribedConceptualDomain', label: '概念域' },
+  { value: 'EnumeratedConceptualDomain', label: '概念域' },
+  { value: 'LocalEnumeratedConceptualDomain', label: '概念域' },
+  { value: 'ReferenceEnumeratedConceptualDomain', label: '概念域' },
   { value: 'ValueDomain', label: '值域' },
+  { value: 'DescribedValueDomain', label: '值域' },
+  { value: 'EnumeratedValueDomain', label: '值域' },
+  { value: 'LocalEnumeratedValueDomain', label: '值域' },
+  { value: 'ReferenceEnumeratedValueDomain', label: '值域' },
   { value: 'DataType', label: '数据类型' },
   { value: 'DataTypeScheme', label: '数据类型方案' },
   { value: 'UnitOfMeasure', label: '计量单位' },
   { value: 'MeasureClass', label: '计量类' },
+  { value: 'Dimensionality', label: '维度' },
+  { value: 'ValueMeaning', label: '值含义' },
+  { value: 'Context', label: '上下文' },
 ];
 
 const registrationStatuses = [
@@ -307,10 +327,11 @@ function isRelationshipTab(tabName: any): boolean {
 }
 
 async function loadRelationships() {
-  if (!item.value?.id) return;
+  const targetId = item.value?.itemId || item.value?.id;
+  if (!targetId) return;
   relationshipsLoading.value = true;
   try {
-    relationships.value = await itemRelationshipApi.get(item.value.id);
+    relationships.value = await itemRelationshipApi.get(targetId);
   } catch {
     relationships.value = null;
   } finally {
@@ -372,14 +393,17 @@ function formatDateTime(dateStr?: string): string {
   }
 }
 
-onMounted(async () => {
-  const id = route.params.id as string;
+watch(() => props.itemId || (route.params.id as string), async (id) => {
+  item.value = null;
+  relationships.value = null;
+  error.value = '';
+  activeTab.value = 'overview';
   if (!id) {
     error.value = '缺少元数据 ID';
     loading.value = false;
     return;
   }
-
+  loading.value = true;
   try {
     const res = await administeredItemApi.get(id);
     item.value = res;
@@ -388,7 +412,7 @@ onMounted(async () => {
   } finally {
     loading.value = false;
   }
-});
+}, { immediate: true });
 </script>
 
 <style scoped lang="scss">

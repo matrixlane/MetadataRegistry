@@ -47,6 +47,7 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class RegistrarServiceTest {
 
+    @Mock private SystemSettingService settings;
     @Mock private RegistrarRepository registrarRepository;
     @Mock private RegistrationAuthorityRepository registrationAuthorityRepository;
     @Mock private AccountRepository accountRepository;
@@ -68,6 +69,21 @@ class RegistrarServiceTest {
             }
             return r;
         });
+    }
+
+    @Test
+    void personalCannotTransferBoundRegistrarToAnotherAuthority() {
+        UUID id = UUID.randomUUID();
+        Registrar registrar = new Registrar();
+        registrar.setId(id);
+        registrar.setRegistrationAuthority(ra());
+        when(settings.getEdition()).thenReturn(io.github.matrixlane.metadataregistry.web.edition.DeploymentEdition.PERSONAL);
+        when(bindingService.accountIdOfContact(id)).thenReturn(Optional.of(UUID.randomUUID()));
+        when(registrarRepository.findById(id)).thenReturn(Optional.of(registrar));
+        var request = new RegistrarRequest(UUID.randomUUID(), null, UUID.randomUUID(), null, null, null);
+        assertThatThrownBy(() -> service.update(id, request))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+        verify(registrarRepository, never()).save(any());
     }
 
     private RegistrationAuthority ra() {

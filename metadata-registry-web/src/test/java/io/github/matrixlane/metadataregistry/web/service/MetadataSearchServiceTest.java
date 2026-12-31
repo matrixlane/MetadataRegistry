@@ -486,10 +486,9 @@ class MetadataSearchServiceTest {
     }
 
     @Test
-    void search_withUuidKeyword_addsItemIdEqualityForPickerBackfill() {
-        // smart-item-picker 回填（fetchById）以 item UUID 为关键字搜索：
-        // designation/definition/scoped_identifier 均不含 item 主键值，
-        // 必须追加 i.id 等值匹配，否则已选关联项反查不到、选中值无法回显
+    void search_withUuidKeyword_usesPkEqualityWithoutLikeFullScan() {
+        // picker 回填 / 标签反查以 UUID 为关键字时只走主键等值，不与 LIKE '%uuid%' 做 OR，
+        // 否则 SQLite 放弃主键索引并对 scoped_identifier 逐行全表扫描（实测 6~14s → 毫秒级）
         when(env.toJdbcUuid(any(UUID.class))).thenAnswer(inv -> inv.getArgument(0).toString());
         stubCountAndRows(1L, List.of(sampleResponse));
         UUID itemId = UUID.randomUUID();
@@ -502,15 +501,38 @@ class MetadataSearchServiceTest {
         ArgumentCaptor<String> countSql = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<Object[]> countArgs = ArgumentCaptor.forClass(Object[].class);
         verify(jdbcTemplate).queryForObject(countSql.capture(), eq(Long.class), countArgs.capture());
-        assertThat(countSql.getValue()).contains("i.id = ?");
+        assertThat(countSql.getValue()).contains("i.id = ?").contains("ai.id = ?").doesNotContain("LIKE");
         assertPlaceholderParamMatch(countSql.getValue(), countArgs.getValue());
-        assertThat(countArgs.getValue()).contains(itemId.toString());
+        assertThat(countArgs.getValue()).containsExactly(itemId.toString(), itemId.toString());
 
         ArgumentCaptor<String> selectSql = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<Object[]> selectArgs = ArgumentCaptor.forClass(Object[].class);
         verify(jdbcTemplate).query(selectSql.capture(), any(RowMapper.class), selectArgs.capture());
-        assertThat(selectSql.getValue()).contains("i.id = ?");
+        assertThat(selectSql.getValue()).contains("i.id = ?").contains("ai.id = ?").doesNotContain("LIKE");
         assertPlaceholderParamMatch(selectSql.getValue(), selectArgs.getValue());
+    }
+
+    @Test
+    void search_withUuidKeywordAndFilters_keepsParamsAligned() {
+        when(env.toJdbcUuid(any(UUID.class))).thenAnswer(inv -> inv.getArgument(0).toString());
+        stubCountAndRows(1L, List.of(sampleResponse));
+        UUID itemId = UUID.randomUUID();
+        UUID nsId = UUID.randomUUID();
+
+        searchService.search(itemId.toString(), "ValueDomain", RegistrationStatus.STANDARD, null,
+                null, nsId, false, null, null, PageRequest.of(1, 5));
+
+        ArgumentCaptor<String> countSql = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<Object[]> countArgs = ArgumentCaptor.forClass(Object[].class);
+        verify(jdbcTemplate).queryForObject(countSql.capture(), eq(Long.class), countArgs.capture());
+        assertPlaceholderParamMatch(countSql.getValue(), countArgs.getValue());
+        assertKnownTables(countSql.getValue());
+
+        ArgumentCaptor<String> selectSql = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<Object[]> selectArgs = ArgumentCaptor.forClass(Object[].class);
+        verify(jdbcTemplate).query(selectSql.capture(), any(RowMapper.class), selectArgs.capture());
+        assertPlaceholderParamMatch(selectSql.getValue(), selectArgs.getValue());
+        assertKnownTables(selectSql.getValue());
     }
 
     @Test
@@ -522,6 +544,42 @@ class MetadataSearchServiceTest {
         ArgumentCaptor<String> countSql = ArgumentCaptor.forClass(String.class);
         verify(jdbcTemplate).queryForObject(countSql.capture(), eq(Long.class), any(Object[].class));
         assertThat(countSql.getValue()).doesNotContain("i.id = ?");
+    }
+
+    @Test
+    void search_withFuzzyKeyword_usesInSubqueriesInsteadOfCorrelatedExists() {
+        // IN 子查询先物化一次再按键探测；相关 EXISTS 在无 (identified_item_id) 索引时逐行全扫 si2
+        stubCountAndRows(1L, List.of(sampleResponse));
+
+        searchDefault("患者", null, null, null, null, false, null, null);
+
+        ArgumentCaptor<String> countSql = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<Object[]> countArgs = ArgumentCaptor.forClass(Object[].class);
+        verify(jdbcTemplate).queryForObject(countSql.capture(), eq(Long.class), countArgs.capture());
+        assertThat(countSql.getValue())
+                .contains("i.id IN (SELECT")
+                .contains("ai.id IN (SELECT")
+                .doesNotContain("si2.identified_item_id = ai.id");
+        assertPlaceholderParamMatch(countSql.getValue(), countArgs.getValue());
+
+        ArgumentCaptor<String> selectSql = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<Object[]> selectArgs = ArgumentCaptor.forClass(Object[].class);
+        verify(jdbcTemplate).query(selectSql.capture(), any(RowMapper.class), selectArgs.capture());
+        assertPlaceholderParamMatch(selectSql.getValue(), selectArgs.getValue());
+    }
+
+    @Test
+    void search_withNonCanonicalUuidLikeToken_keepsFuzzySearch() {
+        // UUID.fromString 容忍 "1-2-3-4-5" 这类缩写段，业务标识搜索不得误判为主键快路径
+        stubCountAndRows(1L, List.of(sampleResponse));
+
+        searchDefault("1-2-3-4-5", null, null, null, null, false, null, null);
+
+        ArgumentCaptor<String> countSql = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<Object[]> countArgs = ArgumentCaptor.forClass(Object[].class);
+        verify(jdbcTemplate).queryForObject(countSql.capture(), eq(Long.class), countArgs.capture());
+        assertThat(countSql.getValue()).contains("LIKE").doesNotContain("ai.id = ?").doesNotContain("i.id = ?");
+        assertThat(countArgs.getValue()).contains("%1-2-3-4-5%");
     }
 
     @Test

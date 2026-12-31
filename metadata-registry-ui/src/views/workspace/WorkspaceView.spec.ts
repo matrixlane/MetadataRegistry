@@ -1,11 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useActiveRegistrar } from '@/composables/useActiveRegistrar';
 import { mount, flushPromises } from '@vue/test-utils';
-import ElementPlus, { ElTable, ElMessageBox } from 'element-plus';
+import ElementPlus, { ElTable, ElMessageBox, ElTooltip } from 'element-plus';
 import { createPinia } from 'pinia';
 import { createI18n } from 'vue-i18n';
 import type { VueWrapper } from '@vue/test-utils';
 import WorkspaceView from './WorkspaceView.vue';
+import MetadataDetailView from '@/views/data-dictionary/MetadataDetailView.vue';
 import SubmissionRecordPicker from './SubmissionRecordPicker.vue';
 import {
   workspaceApi,
@@ -13,10 +14,17 @@ import {
   activeRegistrarApi,
   registrationProcessApi,
   administeredItemApi,
+  itemRelationshipApi,
   dataElementApi,
   valueDomainApi,
 } from '@/api/resources';
 import zhCN from '@/i18n/zh-CN.json';
+
+const routerMocks = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ push: routerMocks.push }),
+  useRoute: () => ({ params: {} }),
+}));
 
 const summaryFixture = vi.hoisted(() => ({ drafts: 3, pending: 2, rejected: 1 }));
 
@@ -40,6 +48,7 @@ const rowFixtures = vi.hoisted(() => ({
   },
   pending: {
     itemId: 'item-2',
+    administeredItemId: 'administered-2',
     itemType: 'ValueDomain',
     label: '待审核项',
     registrationStatus: 'RECORDED',
@@ -101,9 +110,13 @@ vi.mock('@/api/resources', () => ({
     approve: vi.fn(),
   },
   administeredItemApi: {
+    get: vi.fn(),
     requestQualification: vi.fn(),
     reject: vi.fn(),
   },
+  itemRelationshipApi: { get: vi.fn() },
+  versionHistoryApi: { list: vi.fn(), diff: vi.fn(), snapshot: vi.fn() },
+  metadataSearchApi: { search: vi.fn() },
   dataElementApi: { get: vi.fn(), create: vi.fn(), update: vi.fn() },
   dataElementConceptApi: { get: vi.fn(), create: vi.fn(), update: vi.fn() },
   conceptualDomainApi: { get: vi.fn(), create: vi.fn(), update: vi.fn() },
@@ -171,6 +184,20 @@ beforeEach(() => {
   mockedReject.mockResolvedValue({} as any);
   mockedValueDomainGet.mockResolvedValue({ id: 'item-2', designations: [], definitions: [] });
   mockedDataElementGet.mockResolvedValue({ id: 'item-1', designations: [], definitions: [] });
+  vi.mocked(administeredItemApi.get).mockResolvedValue({
+    id: 'ai-item-1',
+    itemId: 'item-1',
+    itemType: 'ConceptualDomain',
+    itemLabel: '草稿项',
+    identifier: 'CD.001',
+    registrationStatus: 'INCOMPLETE',
+  } as any);
+  vi.mocked(itemRelationshipApi.get).mockResolvedValue({
+    designations: [],
+    definitions: [],
+    contexts: [],
+    pairings: [],
+  } as any);
 });
 
 afterEach(() => {
@@ -378,8 +405,8 @@ describe('WorkspaceView', () => {
     await wrapper.find('[data-testid="row-approve"]').trigger('click');
     await flushPromises();
 
-    expect(mockedTransitions).toHaveBeenCalledWith('item-2');
-    expect(mockedApprove).toHaveBeenCalledWith('item-2', 'QUALIFIED');
+    expect(mockedTransitions).toHaveBeenCalledWith('administered-2');
+    expect(mockedApprove).toHaveBeenCalledWith('administered-2', 'QUALIFIED');
   });
 
   it('回退操作确认后调用 workspaceApi.rollback', async () => {
@@ -536,5 +563,98 @@ describe('WorkspaceView', () => {
     expect(alertSpy).not.toHaveBeenCalled();
     expect(wrapper.find('[data-testid="submission-organization-select"]').exists()).toBe(true);
     alertSpy.mockRestore();
+  });
+});
+
+describe('WorkspaceView 类型中文化、详情抽屉与修订', () => {
+  it('类型列将后端具体子类名归一为中文标签，不显示英文类名', async () => {
+    mockedItems.mockImplementation((view) => {
+      if (view !== 'DRAFTS') return Promise.resolve(pageOf([]));
+      return Promise.resolve(pageOf([
+        { ...rowFixtures.draft, itemId: 'cd-1', itemType: 'DescribedConceptualDomain' },
+        { ...rowFixtures.draft, itemId: 'vd-1', itemType: 'LocalEnumeratedValueDomain' },
+      ]));
+    });
+    const wrapper = mountWorkspace();
+    mounted.push(wrapper);
+    await flushPromises();
+
+    const text = wrapper.text();
+    expect(text).toContain('概念域');
+    expect(text).toContain('值域');
+    expect(text).not.toContain('DescribedConceptualDomain');
+    expect(text).not.toContain('LocalEnumeratedValueDomain');
+  });
+
+  it('点击名称链接打开详情抽屉，关系查询使用 item.itemId 而非管理项 id', async () => {
+    vi.mocked(administeredItemApi.get).mockResolvedValue({
+      id: 'ai-item-1',
+      itemId: 'item-1',
+      itemType: 'DescribedConceptualDomain',
+      itemLabel: '草稿项详情',
+      identifier: 'CD.001',
+      registrationStatus: 'INCOMPLETE',
+    } as any);
+    const wrapper = mountWorkspace();
+    mounted.push(wrapper);
+    await flushPromises();
+
+    await wrapper.find('.workspace-name-link').trigger('click');
+    await flushPromises();
+    await flushPromises();
+
+    expect(administeredItemApi.get).toHaveBeenCalledWith('item-1');
+    const detail = wrapper.findComponent(MetadataDetailView);
+    expect(detail.exists()).toBe(true);
+    expect(detail.props('embedded')).toBe(true);
+    expect(detail.text()).toContain('草稿项详情');
+    expect(detail.text()).toContain('概念域');
+
+    const desigTab = detail.findAll('.el-tabs__item').find((t) => t.text().trim() === '指称');
+    expect(desigTab).toBeTruthy();
+    await desigTab!.trigger('click');
+    await flushPromises();
+
+    expect(itemRelationshipApi.get).toHaveBeenCalledWith('item-1');
+    expect(itemRelationshipApi.get).not.toHaveBeenCalledWith('ai-item-1');
+  });
+
+  it('修订在草稿视图跳转对应原生编辑页，在待审核视图隐藏而保留详情入口', async () => {
+    mockedItems.mockImplementation((view) => {
+      if (view === 'DRAFTS') return Promise.resolve(pageOf([{ ...rowFixtures.draft, itemType: 'DescribedConceptualDomain' }]));
+      if (view === 'PENDING') return Promise.resolve(pageOf([rowFixtures.pending]));
+      return Promise.resolve(pageOf([rowFixtures.rejected]));
+    });
+    const wrapper = mountWorkspace();
+    mounted.push(wrapper);
+    await flushPromises();
+
+    const reviseBtn = wrapper.find('[data-testid="row-revise"]');
+    expect(reviseBtn.exists()).toBe(true);
+    await reviseBtn.trigger('click');
+    await flushPromises();
+    expect(routerMocks.push).toHaveBeenCalledWith({
+      path: '/conceptual-domains',
+      query: { edit: 'item-1' },
+    });
+
+    const pendingTab = wrapper.findAll('.el-tabs__item').find((t) => t.text().includes('待审核'));
+    await pendingTab!.trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-testid="row-revise"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="row-detail"]').exists()).toBe(true);
+  });
+
+  it('提交与请求成为候选提示使用标准原文翻译（不含条款号）', async () => {
+    const wrapper = mountWorkspace();
+    mounted.push(wrapper);
+    await flushPromises();
+
+    const tipContents = wrapper.findAllComponents(ElTooltip).map((t) => String(t.props('content')));
+    expect(tipContents).toContain('管理项可由提交人酌情记录为“不完整”或“候选”注册状态。');
+    expect(tipContents.some((c) => c.includes('提交人希望让使用本注册库的社区知晓管理项'))).toBe(true);
+    for (const tip of tipContents) {
+      expect(tip).not.toContain('11179');
+    }
   });
 });

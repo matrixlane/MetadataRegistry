@@ -17,7 +17,7 @@
           </template>
         </el-table-column>
         <el-table-column prop="dataTypeSchemeLabel" label="数据类型方案" />
-        <el-table-column prop="meta.registrationStatus" label="状态" width="120">
+        <el-table-column prop="meta.registrationStatus" column-key="status" label="状态" width="120" :filters="statusFilters">
           <template #default="{ row }">
             <el-tag size="small">{{ (row.meta?.registrationStatus ? $t('registrationStatus.' + row.meta.registrationStatus) : '-') }}</el-tag>
           </template>
@@ -55,14 +55,25 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { buildRegistrationStatusFilters } from '@/constants/registrationStatus';
 import { dataTypeApi } from '@/api/resources';
 import DataTablePage from '@/components/DataTablePage.vue';
 import ItemFormDialog from '@/components/ItemFormDialog.vue';
+import { useAutoOpenEdit } from '@/composables/useAutoOpenEdit';
 import SmartItemPicker from '@/components/SmartItemPicker.vue';
 
+const { t } = useI18n();
+const statusFilters = computed(() => buildRegistrationStatusFilters(t));
 const tableRef = ref<InstanceType<typeof DataTablePage>>();
 const dialog = ref<InstanceType<typeof ItemFormDialog>>();
+
+async function openEditById(id: string) {
+  const detail = await dataTypeApi.get(id);
+  await dialog.value?.open(detail as Record<string, unknown>);
+}
+useAutoOpenEdit(openEditById);
 
 function submitFn(data: Record<string, unknown>) {
   if (data.id) return dataTypeApi.update(data.id as string, data);

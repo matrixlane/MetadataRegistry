@@ -20,7 +20,7 @@ app:
     expires-minutes: 480
   cors:
     # Comma-separated list of allowed origins. Match your front-end dev server.
-    allowed-origins: http://localhost:5173
+    allowed-origins: http://localhost:18101
   seed:
     # Set to false if you don't want example data created on first launch.
     enabled: true

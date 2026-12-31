@@ -25,7 +25,8 @@ import io.github.matrixlane.metadataregistry.web.service.AdministeredItemService
  import static org.mockito.ArgumentMatchers.any;
  import static org.mockito.ArgumentMatchers.eq;
  import static org.mockito.ArgumentMatchers.isNull;
- import static org.mockito.Mockito.when;
+ import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
  import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
  import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
  
@@ -57,11 +58,22 @@ import io.github.matrixlane.metadataregistry.web.service.AdministeredItemService
  
      @Test
      void list_shouldReturnOk() throws Exception {
-         when(service.list(any(), any())).thenReturn(new PageImpl<>(List.of(createResponse())));
+         when(service.list(any(), any(), any())).thenReturn(new PageImpl<>(List.of(createResponse())));
  
          mockMvc.perform(get("/api/v1/administered-items"))
                  .andExpect(status().isOk())
                  .andExpect(jsonPath("$.data.content[0].id").value(AI_ID.toString()));
+         verify(service).list(isNull(), isNull(), any());
+     }
+ 
+     @Test
+     void list_withKeyword_shouldPassKeywordToService() throws Exception {
+         when(service.list(any(), any(), any())).thenReturn(new PageImpl<>(List.of(createResponse())));
+
+         mockMvc.perform(get("/api/v1/administered-items").param("q", "VD.STD.GBT2261.1"))
+                 .andExpect(status().isOk())
+                 .andExpect(jsonPath("$.data.content[0].id").value(AI_ID.toString()));
+         verify(service).list(isNull(), eq("VD.STD.GBT2261.1"), any());
      }
  
      @Test

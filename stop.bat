@@ -1,8 +1,10 @@
 @echo off
+setlocal
 cd /d "%~dp0"
 if not defined MDR_RESTART_CONTROL_DIR set "MDR_RESTART_CONTROL_DIR=%USERPROFILE%\.metadata-registry\restart"
-if not defined MDR_BACKEND_PORT set "MDR_BACKEND_PORT=8081"
-if not defined MDR_FRONTEND_PORT set "MDR_FRONTEND_PORT=5173"
+if not defined MDR_BACKEND_PORT if defined SERVER_PORT set "MDR_BACKEND_PORT=%SERVER_PORT%"
+if not defined MDR_BACKEND_PORT set "MDR_BACKEND_PORT=18001"
+if not defined MDR_FRONTEND_PORT set "MDR_FRONTEND_PORT=18101"
 
 echo Stopping services...
 powershell -NoProfile -ExecutionPolicy Bypass -Command ". '%~dp0scripts\backend-supervisor.ps1' -ControlDir '%MDR_RESTART_CONTROL_DIR%'; Initialize-SupervisorPaths; Write-AtomicText -Path $script:StopPath -Content 'stop'; if (Invoke-SupervisorStop) { exit 0 } else { exit 1 }"

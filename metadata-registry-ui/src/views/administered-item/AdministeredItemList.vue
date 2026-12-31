@@ -34,9 +34,9 @@
     >
       <template #columns>
         <el-table-column prop="identifier" label="标识符" width="160" sortable />
-        <el-table-column label="名称">
+        <el-table-column prop="itemLabel" label="名称">
           <template #default="{ row }">
-            {{ row.designations?.find((d: any) => d.languageCode === 'zh-CN')?.value || row.designations?.[0]?.value || '-' }}
+            {{ row.itemLabel || '-' }}
           </template>
         </el-table-column>
         <el-table-column prop="registrationStatus" label="状态" width="120">
@@ -46,7 +46,11 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="effectiveDate" label="生效日期" width="160" />
+        <el-table-column prop="stateEffectiveDate" label="生效日期" width="160">
+          <template #default="{ row }">
+            {{ formatDate(row.stateEffectiveDate) }}
+          </template>
+        </el-table-column>
       </template>
       <template #actions="{ row }">
         <el-button size="small" text type="primary" data-test="open-process" @click="openProcess(row)">
@@ -85,7 +89,7 @@
           </el-tag>
         </div>
         <div v-if="tr.requiresApproval" class="transition-item__progress">
-          {{ $t('administeredItem.progress', { approved: tr.approvedCount, quorum: tr.quorum }) }}
+          {{ auth.edition === 'PERSONAL' ? $t('registrationProcess.selfApproval') : $t('administeredItem.progress', { approved: tr.approvedCount, quorum: tr.quorum }) }}
         </div>
         <div class="transition-item__actions">
           <!-- 无需审核：具备写权限的用户直接执行 -->
@@ -166,6 +170,7 @@
 
 <script setup lang="ts">
 import { ref } from 'vue';
+import { useAuthStore } from '@/stores/auth';
 import { useI18n } from 'vue-i18n';
 import { ElMessage } from 'element-plus';
 import { administeredItemApi, registrationProcessApi } from '@/api/resources';
@@ -173,6 +178,7 @@ import DataTablePage from '@/components/DataTablePage.vue';
 import type { ItemTransitionView, PageQuery, ElTagType } from '@/types/common';
 
 const { t } = useI18n();
+const auth = useAuthStore();
 
 /** 注册状态全量取值（含可作初始状态的文档状态）。 */
 const REGISTRATION_STATUSES = [
@@ -205,6 +211,12 @@ function statusType(status?: string): ElTagType | undefined {
     case 'RETIRED': return 'danger';
     default: return 'warning';
   }
+}
+
+function formatDate(value?: string): string {
+  if (!value) return '-';
+  const match = value.match(/^\d{4}-\d{2}-\d{2}/);
+  return match ? match[0] : value;
 }
 
 // ── 推进流程面板 ───────────────────────────────────────────────────────

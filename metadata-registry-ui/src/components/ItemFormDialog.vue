@@ -3,6 +3,8 @@
     v-model="visible"
     :title="resolvedTitle"
     width="760px"
+    class="item-form-dialog"
+    body-class="item-form-dialog-body"
     :close-on-click-modal="false"
     destroy-on-close
     @closed="reset"
@@ -1461,5 +1463,20 @@ defineExpose({ open, form });
   font-size: 12px;
   color: var(--el-color-warning);
   line-height: 1.5;
+}
+</style>
+
+<style>
+.el-dialog.item-form-dialog {
+  display: flex;
+  flex-direction: column;
+  max-height: 92vh;
+  margin-top: 4vh !important;
+}
+
+.el-dialog.item-form-dialog > .el-dialog__body.item-form-dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }
 </style>

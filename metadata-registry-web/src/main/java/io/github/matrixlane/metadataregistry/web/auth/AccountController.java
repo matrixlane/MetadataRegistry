@@ -5,6 +5,8 @@ import io.github.matrixlane.metadataregistry.web.auth.dto.AccountUpdateRequest;
 import io.github.matrixlane.metadataregistry.web.auth.dto.AccountProfileResponse;
 import io.github.matrixlane.metadataregistry.web.common.ApiResponse;
 import io.github.matrixlane.metadataregistry.web.common.PageResponse;
+import io.github.matrixlane.metadataregistry.web.edition.EditionCapability;
+import io.github.matrixlane.metadataregistry.web.service.SystemSettingService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -24,6 +26,13 @@ import java.util.UUID;
 public class AccountController {
 
     private final AuthService authService;
+    private final SystemSettingService settings;
+
+    /** 在参数校验及本人禁用、删除保护之前统一判定版本。 */
+    @ModelAttribute
+    void requireUserManagement() {
+        EditionCapability.USER_MANAGEMENT.require(settings);
+    }
 
     @GetMapping
     @Operation(summary = "分页查询本地账号")

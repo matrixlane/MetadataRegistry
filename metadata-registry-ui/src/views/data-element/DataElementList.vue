@@ -24,7 +24,7 @@
         </el-table-column>
         <el-table-column prop="dataElementConceptLabel" label="数据元概念" />
         <el-table-column prop="valueDomainLabel" label="值域" />
-        <el-table-column prop="meta.registrationStatus" label="状态" width="120">
+        <el-table-column prop="meta.registrationStatus" column-key="status" label="状态" width="120" :filters="statusFilters">
           <template #default="{ row }">
             <el-tag size="small" :type="statusType(row.meta?.registrationStatus)">
               {{ (row.meta?.registrationStatus ? $t('registrationStatus.' + row.meta.registrationStatus) : '-') }}
@@ -76,12 +76,17 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { buildRegistrationStatusFilters } from '@/constants/registrationStatus';
 import { dataElementApi } from '@/api/resources';
 import DataTablePage from '@/components/DataTablePage.vue';
 import ItemFormDialog from '@/components/ItemFormDialog.vue';
+import { useAutoOpenEdit } from '@/composables/useAutoOpenEdit';
 import SmartItemPicker from '@/components/SmartItemPicker.vue';
 
+const { t } = useI18n();
+const statusFilters = computed(() => buildRegistrationStatusFilters(t));
 const tableRef = ref<InstanceType<typeof DataTablePage>>();
 const dialog = ref<InstanceType<typeof ItemFormDialog>>();
 
@@ -116,4 +121,8 @@ function statusType(status?: string) {
     default: return 'warning';
   }
 }
+useAutoOpenEdit(async (id) => {
+  const detail = await dataElementApi.get(id);
+  await handleEdit(detail as Record<string, any>);
+});
 </script>

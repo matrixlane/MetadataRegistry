@@ -72,6 +72,20 @@ describe('stores/auth checkInitialized 初始化状态探测', () => {
     vi.useRealTimers();
   });
 
+  it.each(['refresh', 'force'])('团队版状态探测失败后清除旧能力（%s）', async (mode) => {
+    mockedGet.mockResolvedValueOnce({
+      initialized: true, edition: 'TEAM', capabilities: ['USER_MANAGEMENT'],
+    } as never).mockRejectedValue(new Error('Network Error'));
+    const auth = useAuthStore();
+    await auth.checkInitialized();
+    expect(auth.canManageUsers).toBe(true);
+    if (mode === 'refresh') await auth.refreshInitialized();
+    else await auth.checkInitialized(true);
+    expect(auth.canManageUsers).toBe(false);
+    expect(auth.initialized).toBeNull();
+    expect(auth.edition).toBeNull();
+  });
+
   it('成功时缓存 initialized 与 edition（个人版据此免登录）', async () => {
     mockedGet.mockResolvedValueOnce({ initialized: true, edition: 'PERSONAL' } as never);
     const auth = useAuthStore();

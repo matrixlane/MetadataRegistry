@@ -11,7 +11,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *   mcp:
  *     enabled: true            # 总开关：false 时 MCP 服务端完全不启动
  *     host: 127.0.0.1          # MCP 端口绑定地址（默认回环）
- *     port: 8082               # MCP 端口（独立于业务端口）
+ *     port: 18201              # MCP 端口（独立于业务端口）
  *     write-tools-enabled: true # false 时只注册只读工具
  * </pre>
  */
@@ -29,9 +29,9 @@ public class McpProperties {
     private String host = "127.0.0.1";
 
     /**
-     * MCP 监听端口（独立于业务端口 8081）。
+     * MCP 监听端口（独立于业务端口 18001）。
      */
-    private int port = 8082;
+    private int port = 18201;
 
     /**
      * 受控写入工具总开关。false 时工具清单只含只读工具。

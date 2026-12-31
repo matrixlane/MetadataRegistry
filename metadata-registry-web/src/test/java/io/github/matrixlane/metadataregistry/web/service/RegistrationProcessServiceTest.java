@@ -95,6 +95,9 @@ class RegistrationProcessServiceTest {
     @Mock
     private ItemAdministrationService itemAdministrationService;
 
+    @Mock
+    private SystemSettingService settings;
+
     @InjectMocks
     private RegistrationProcessService registrationProcessService;
 
@@ -684,6 +687,25 @@ class RegistrationProcessServiceTest {
     }
 
     @Test
+    void personalApprovesOwnWorkDespiteOldSelectionAndQuorum() {
+        authenticateAs(AppUserRole.REGISTRAR);
+        org.mockito.Mockito.lenient().when(settings.getEdition())
+                .thenReturn(io.github.matrixlane.metadataregistry.web.edition.DeploymentEdition.PERSONAL);
+        Registrar me = registrar(UUID.randomUUID(), ra);
+        RegistrationTransitionRule rule = rule(ra, RegistrationStatus.RECORDED,
+                RegistrationStatus.QUALIFIED, true, ApproverMode.SELECTED_REGISTRARS, QuorumType.AT_LEAST, 2);
+        stubApprovePreconditions(rule, me);
+        when(ruleRepository.findByRegistrationAuthorityIdAndFromStatusAndEnabledTrue(
+                raId, RegistrationStatus.RECORDED)).thenReturn(List.of(rule));
+        var view = registrationProcessService.availableTransitions(itemId, accountId).get(0);
+        assertThat(view.quorum()).isEqualTo(1);
+        assertThat(view.canApprove()).isTrue();
+        assertThat(registrationProcessService.approve(itemId, RegistrationStatus.QUALIFIED, accountId).executed()).isTrue();
+        assertThat(rule.getQuorumCount()).isEqualTo(2);
+        verify(registrationLifecycleService).applyTransition(any(), any(), anyString());
+    }
+
+    @Test
     @DisplayName("approve：ANY_ONE 规则下首名批准即生效")
     void approve_anyOne_firstApprovalExecutes() {
         authenticateAs(AppUserRole.REGISTRAR);
@@ -719,7 +741,7 @@ class RegistrationProcessServiceTest {
                 raId, RegistrationStatus.QUALIFIED, RegistrationStatus.RETIRED))
                 .thenReturn(Optional.of(approvalRule));
         when(activeRegistrarService.resolveActiveRegistrar(accountId)).thenReturn(Optional.of(me));
-        when(approvalRepository.existsByAdministeredItemIdAndFromStatusAndToStatusAndRegistrarId(
+        org.mockito.Mockito.lenient().when(approvalRepository.existsByAdministeredItemIdAndFromStatusAndToStatusAndRegistrarId(
                 any(), any(), any(), any())).thenReturn(false);
         when(approvalRepository.countByAdministeredItemIdAndFromStatusAndToStatus(
                 itemId, RegistrationStatus.QUALIFIED, RegistrationStatus.RETIRED)).thenReturn(1L);
@@ -809,7 +831,7 @@ class RegistrationProcessServiceTest {
         when(ruleRepository.findByRegistrationAuthorityIdAndFromStatusAndToStatus(
                 raId, RegistrationStatus.RECORDED, RegistrationStatus.QUALIFIED))
                 .thenReturn(Optional.of(selectedRule));
-        when(approvalRepository.existsByAdministeredItemIdAndFromStatusAndToStatusAndRegistrarId(
+        org.mockito.Mockito.lenient().when(approvalRepository.existsByAdministeredItemIdAndFromStatusAndToStatusAndRegistrarId(
                 any(), any(), any(), any())).thenReturn(false);
         when(activeRegistrarService.resolveActiveRegistrar(accountId))
                 .thenReturn(Optional.of(outOfSet));
@@ -1240,7 +1262,7 @@ class RegistrationProcessServiceTest {
                 raId, approvalRule.getFromStatus(), approvalRule.getToStatus()))
                 .thenReturn(Optional.of(approvalRule));
         when(activeRegistrarService.resolveActiveRegistrar(accountId)).thenReturn(Optional.of(me));
-        when(approvalRepository.existsByAdministeredItemIdAndFromStatusAndToStatusAndRegistrarId(
+        org.mockito.Mockito.lenient().when(approvalRepository.existsByAdministeredItemIdAndFromStatusAndToStatusAndRegistrarId(
                 any(), any(), any(), any())).thenReturn(false);
     }
 

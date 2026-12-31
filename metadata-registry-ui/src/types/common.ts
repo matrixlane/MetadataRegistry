@@ -18,8 +18,10 @@ export interface PageQuery {
   sort?: string;
   q?: string;
   enabled?: boolean;
-  /** 注册状态过滤（注册项列表，后端 GET /administered-items 已支持） */
+  /** 注册状态过滤（注册项及 Item 实体列表，支持逗号分隔多状态码） */
   status?: string;
+  /** 类型过滤（概念域/值域列表，支持逗号分隔多类型码） */
+  type?: string;
   /** 关键词搜索（参考文档选择器远程搜索用） */
   keyword?: string;
 }
@@ -77,6 +79,7 @@ export interface WorkspaceItemFlags {
 
 export interface WorkspaceItemResponse {
   itemId: string;
+  administeredItemId: string;
   itemType: string;
   label: string;
   registrationStatus: RegistrationStatus;

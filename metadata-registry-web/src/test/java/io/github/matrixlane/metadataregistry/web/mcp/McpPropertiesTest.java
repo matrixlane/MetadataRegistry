@@ -20,11 +20,11 @@ class McpPropertiesTest {
     }
 
     @Test
-    void defaults_shouldBeLoopback8082AndEnabled() {
+    void defaults_shouldBeLoopback18201AndEnabled() {
         McpProperties properties = new McpProperties();
         assertThat(properties.isEnabled()).isTrue();
         assertThat(properties.getHost()).isEqualTo("127.0.0.1");
-        assertThat(properties.getPort()).isEqualTo(8082);
+        assertThat(properties.getPort()).isEqualTo(18201);
         assertThat(properties.isWriteToolsEnabled()).isTrue();
     }
 

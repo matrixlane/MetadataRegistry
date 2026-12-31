@@ -112,7 +112,8 @@ java -jar metadata-registry-web.jar --spring.profiles.active=personal
 - 重启事务的控制文件位于用户目录 `~/.metadata-registry/restart/`（重启请求、状态与配置备份），不进入仓库；其中可能包含数据库口令，请勿对外分享。
 - `stop.bat` 优先写入停止信号再关闭受管服务；若仍有旧版启动的未受管实例，只在 `scripts/port-state.ps1` 判定端口占用者**是本应用**时才停止它，外来程序仅告警不误杀。
 - 启动器默认以个人版 profile 启动（内置 SQLite 文件库）。团队版部署需把启动器改为 `--spring.profiles.active=team`（见 `application-team.yml`），团队版不加载 `orm-sqlite.xml`。
-- 端口与控制目录可用环境变量覆盖：`MDR_BACKEND_PORT`（默认 8081，缺省取 `SERVER_PORT`）、`MDR_FRONTEND_PORT`（默认 5173）、`MDR_RESTART_CONTROL_DIR`（默认 `~/.metadata-registry/restart`）。
+- `start.bat` 与 `run.ps1` 会等待 Vite 响应和后端 `/api/v1/startup/status` 返回 `ready=true`，默认等待 180 秒。若启动失败，请查看 `logs/`。使用 `start.bat` 时，仍在运行的服务可通过 `stop.bat` 停止。使用 `run.ps1` 时，按回车即可停止本次启动的前后端进程树。
+- 端口与控制目录可用环境变量覆盖：`MDR_BACKEND_PORT`（后端与 Vite 代理共用，未设置时取 `SERVER_PORT`，两者均未设置时使用 18001）、`MDR_FRONTEND_PORT`（默认 18101）、`MDR_RESTART_CONTROL_DIR`（默认 `~/.metadata-registry/restart`）。
 - 自动重启与失败恢复目前**仅支持 Windows 单机个人版 + 项目启动器**；其他部署方式保持原有手工重启行为。
 - **环境变量会覆盖数据源设置**：数据源配置以 `${DB_URL:默认值}` 等形式落盘，若机器上已设置 `DB_URL`、`DB_VENDOR`、`HIBERNATE_DIALECT`、`DB_DEFAULT_SCHEMA`、`FLYWAY_SCHEMAS`、`FLYWAY_DEFAULT_SCHEMA` 且取值与默认值不同，系统会在保存前直接拒绝并指出冲突的环境变量（重启后仍会用旧目标）。
 - **自动重启不可用时的提示**：若同一控制目录已有启动器实例在运行，新实例会写出 `~/.metadata-registry/restart/supervisor.error`，`start.bat` 会提示"自动重启不可用，请先运行 stop.bat"；启动器被强杀后重新运行会先清理上次遗留、仍占用端口的后端进程。
@@ -129,13 +130,13 @@ java -jar metadata-registry-web.jar --spring.profiles.active=personal
 
 ### MCP 协议接入（AI Agent）
 
-应用内嵌 MCP（Model Context Protocol）服务端（legacy 2025-11-25 协议代际，Streamable HTTP），默认监听 **127.0.0.1:8082**（独立于业务端口），供本机 AI Agent（如 Kimi Code）以工具形式使用数据治理能力。配置项（`application.yml` 或环境变量）：
+应用内嵌 MCP（Model Context Protocol）服务端（legacy 2025-11-25 协议代际，Streamable HTTP），默认监听 **127.0.0.1:18201**（独立于业务端口），供本机 AI Agent（如 Kimi Code）以工具形式使用数据治理能力。配置项（`application.yml` 或环境变量）：
 
 | 配置 | 默认 | 说明 |
 |---|---|---|
 | `mdr.mcp.enabled` / `MDR_MCP_ENABLED` | `true` | 总开关；false 时 MCP 服务端完全不启动 |
 | `mdr.mcp.host` / `MDR_MCP_HOST` | `127.0.0.1` | 绑定地址（过滤器层另有非回环 403 双保险） |
-| `mdr.mcp.port` / `MDR_MCP_PORT` | `8082` | MCP 监听端口 |
+| `mdr.mcp.port` / `MDR_MCP_PORT` | `18201` | MCP 监听端口 |
 | `mdr.mcp.write-tools-enabled` / `MDR_MCP_WRITE_ENABLED` | `true` | false 时工具清单只含只读工具 |
 
 **工具面（17 个）**：只读 10 个（`search-metadata` / `get-item-detail` / `get-item-versions` / `browse-data-dictionary` / `export-data-dictionary` / `get-mapping-network` / `get-mapping-impact` / `get-registration-process` / `get-association-coverage` / `query-association-links`）+ 受控写入 7 个（`draft-item` / `update-draft` / `submit-drafts` / `request-candidate` / `rollback-item` / `run-inference-task` / `get-inference-job`）。客户端可见全名形如 `mcp__mdr__search-metadata`（server 名以 mcp.json 配置为准）。**不暴露**：条目删除、注册状态推进（治理裁决）、系统管理（账号/数据源/危险区域/出厂重置）、联邦端点。
@@ -147,12 +148,12 @@ java -jar metadata-registry-web.jar --spring.profiles.active=personal
 ```json
 {
   "mcpServers": {
-    "mdr": { "url": "http://127.0.0.1:8082/mcp" }
+    "mdr": { "url": "http://127.0.0.1:18201/mcp" }
   }
 }
 ```
 
-团队版把令牌放环境变量（如 `MDR_TOKEN`）并引用：`"url": "http://127.0.0.1:8082/mcp", "bearerTokenEnvVar": "MDR_TOKEN"`。推荐权限规则（`config.toml`）：只读通配放行、写工具逐个审批：
+团队版把令牌放环境变量（如 `MDR_TOKEN`）并引用：`"url": "http://127.0.0.1:18201/mcp", "bearerTokenEnvVar": "MDR_TOKEN"`。推荐权限规则（`config.toml`）：只读通配放行、写工具逐个审批：
 
 ```toml
 [[permission.rules]]
@@ -182,20 +183,15 @@ npm install
 npm run dev
 ```
 
-浏览器访问 http://localhost:5173 。
+浏览器访问 http://localhost:18101 。
 
 ---
 
-## 默认账号
+## 账户与审批
 
-| 账号 | 密码 | 角色 |
-|---|---|---|
-| admin | Admin@123 | ADMIN |
-| registrar | Registrar@123 | REGISTRAR |
-| viewer | Viewer@123 | VIEWER |
-
-> 以上账号仅适用于**团队版（TEAM）**——个人版（PERSONAL）无登录概念：
-> 本地访问直接进入应用（以唯一管理员身份运行），不存在登录页/注册入口。
+- **个人版（PERSONAL）** 初始化时默认保留一个本地本人账户。打开应用即可工作，无需登录或设置密码。在“我的”中维护姓名、头像、联系方式和默认注册人员身份。改名不会更换账户或转移已有成果。导出的成果可携带主管联系人和提交组织，团队接收时不会自动创建或绑定用户。
+- 个人版仍须按流程提交。需要审核时，由本人以条目所属注册机构的有效注册人员身份明确批准或驳回。历史多人规则和票数不会代替本人的决定。
+- **团队版（TEAM）** 初始化时为预置的 `admin` 设置密码。用户管理、注册及审核策略、跨账户授权和多人审批仅在团队版提供，仍受原有权限和流程规则约束。
 
 ---
 
@@ -219,8 +215,8 @@ npm run dev
 - **工作空间** — 草稿 / 待审核 / 已拒绝三视图与行级操作（WorkspaceView）
 - **分类模块** — 分类方案 / 分类项（规划中）
 - **项目映射模块** — 条目映射（ISO/IEC 11179-3 第 11 章 Item_Mapping）
-- **系统** — 用户管理 / 系统设置（仅 ADMIN）
-- **我的** — 固定于侧边栏底部：个人资料 + 联系人身份管理（多身份/默认身份；Registrar 身份可编辑、可删除，删除效果相当于初始化时未设为注册人员）
+- **系统** — 数据库设置与危险区域。团队版管理员还可使用通用设置和用户管理。
+- **我的** — 个人资料、联系人与默认身份。个人版关联注册机构的注册人员可编辑，不能单独删除。
 
 ---
 
@@ -228,7 +224,7 @@ npm run dev
 
 ### 后端关键包
 
-- `auth` — 本地账号 + JWT 认证
+- `auth` — 本人资料、个人版隐式身份、团队版账号与 JWT 认证
 - `controller` — REST 控制器，统一前缀 `/api/v1/`
 - `service` — 业务服务
 - `repository` — Spring Data JPA
@@ -238,7 +234,7 @@ npm run dev
 ### 前端关键目录
 
 - `src/api/resources.ts` — 各资源 REST API 封装
-- `src/components/DataTablePage.vue` — 通用列表页（分页/搜索/CRUD）
+- `src/components/DataTablePage.vue` — 通用列表页（分页/搜索/枚举列服务端表头筛选/CRUD）
 - `src/components/ResourceFormDialog.vue` — 通用新建/编辑弹窗
 - `src/layouts/AppLayout.vue` — 主布局（侧边栏 + 顶部栏）
 - `src/stores/auth.ts` — 认证状态（Pinia）

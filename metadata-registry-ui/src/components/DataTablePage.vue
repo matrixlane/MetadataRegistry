@@ -57,10 +57,12 @@
       <el-table
         ref="tableRef"
         v-loading="loading"
+        :element-loading-text="loadingText"
         :data="rows"
         stripe
         row-key="id"
         @sort-change="handleSort"
+        @filter-change="handleFilterChange"
         @selection-change="handleSelectionChange"
         class="modern-table"
       >
@@ -117,7 +119,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, watch, onMounted } from 'vue';
+import { computed, reactive, ref, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { PageResponse } from '@/types/common';
 import { ElMessage, ElMessageBox } from 'element-plus';
@@ -151,6 +153,7 @@ const emit = defineEmits<{
   edit: [row: Record<string, unknown>];
   delete: [row: Record<string, unknown>];
   'selection-change': [rows: Record<string, unknown>[]];
+  'filter-change': [filters: Record<string, string>];
 }>();
 
 const { t } = useI18n();
@@ -173,14 +176,19 @@ const batchDeleting = ref(false);
 const batchEnabled = computed(() => props.canDelete !== false && !!props.deleteFn);
 const selectedCount = computed(() => selectedRows.value.length);
 
+const columnFilters = reactive<Record<string, string>>({});
+let fetchSeq = 0;
+
 async function fetchData() {
+  const seq = ++fetchSeq;
   loading.value = true;
   try {
-    const res = await props.fetchFn({ ...query, page: query.page - 1 });
+    const res = await props.fetchFn({ ...query, ...columnFilters, page: query.page - 1 });
+    if (seq !== fetchSeq) return;
     rows.value = res.content || [];
     total.value = res.totalElements || 0;
   } finally {
-    loading.value = false;
+    if (seq === fetchSeq && autoApplyTimer === null) loading.value = false;
   }
 }
 
@@ -189,11 +197,119 @@ function handleSearch() {
   fetchData();
 }
 
+const FILTER_AUTO_APPLY_DELAY_MS = 2000;
+let autoApplyTimer: ReturnType<typeof setTimeout> | null = null;
+const pendingAutoFilters: Record<string, unknown[]> = {};
+const loadingText = ref<string | undefined>(undefined);
+
+interface FilterColumnInfo {
+  id?: string;
+  columnKey?: string;
+  filterMethod?: unknown;
+}
+
+function clearAutoApplyState() {
+  if (autoApplyTimer !== null) {
+    clearTimeout(autoApplyTimer);
+    autoApplyTimer = null;
+  }
+  for (const key of Object.keys(pendingAutoFilters)) {
+    delete pendingAutoFilters[key];
+  }
+  loadingText.value = undefined;
+}
+
+function applyFilterMap(filters: Record<string, unknown[]>) {
+  for (const [key, values] of Object.entries(filters)) {
+    if (Array.isArray(values) && values.length > 0) {
+      columnFilters[key] = values.map(String).join(',');
+    } else {
+      delete columnFilters[key];
+    }
+  }
+  query.page = 1;
+  fetchData();
+  emit('filter-change', { ...columnFilters });
+}
+
+function flushAutoApply() {
+  const snapshot: Record<string, unknown[]> = { ...pendingAutoFilters };
+  clearAutoApplyState();
+  if (Object.keys(snapshot).length === 0) {
+    loading.value = false;
+    return;
+  }
+  applyFilterMap(snapshot);
+}
+
+function getTableColumns(): FilterColumnInfo[] {
+  const raw = (tableRef.value as unknown as { columns?: unknown } | undefined)?.columns;
+  if (Array.isArray(raw)) return raw as FilterColumnInfo[];
+  if (raw && typeof raw === 'object' && Array.isArray((raw as { value?: unknown }).value)) {
+    return (raw as { value: FilterColumnInfo[] }).value;
+  }
+  return [];
+}
+
+function findColumnKeyForPopper(popper: HTMLElement): string | null {
+  const tableEl = (tableRef.value as unknown as { $el?: unknown } | undefined)?.$el;
+  if (!(tableEl instanceof HTMLElement)) return null;
+  const trigger = Array.from(tableEl.querySelectorAll('.el-table__column-filter-trigger')).find(
+    (el) => el.getAttribute('aria-controls') === popper.id
+  ) as HTMLElement | undefined;
+  if (!trigger) return null;
+  const th = trigger.closest('th');
+  if (!th) return null;
+  const columns = getTableColumns();
+  const matched = columns.find((col) => col.id && th.classList.contains(col.id));
+  if (matched) {
+    if (matched.filterMethod) return null;
+    return matched.columnKey || matched.id || null;
+  }
+  const ths = Array.from(tableEl.querySelectorAll('.el-table__header-wrapper th'));
+  const idx = ths.indexOf(th);
+  const byIndex = idx >= 0 ? columns[idx] : undefined;
+  if (byIndex) {
+    if (byIndex.filterMethod) return null;
+    return byIndex.columnKey || byIndex.id || null;
+  }
+  return null;
+}
+
+function handleDocumentCheckboxChange(event: Event) {
+  const target = event.target as HTMLInputElement | null;
+  if (!target || target.tagName !== 'INPUT' || target.type !== 'checkbox') return;
+  const popper = target.closest('.el-table-filter') as HTMLElement | null;
+  if (!popper || !popper.id) return;
+  const key = findColumnKeyForPopper(popper);
+  if (!key) return;
+  const values = Array.from(popper.querySelectorAll('input.el-checkbox__original'))
+    .filter((el) => (el as HTMLInputElement).checked)
+    .map((el) => (el as HTMLInputElement).value);
+  pendingAutoFilters[key] = values;
+  if (autoApplyTimer !== null) clearTimeout(autoApplyTimer);
+  autoApplyTimer = setTimeout(flushAutoApply, FILTER_AUTO_APPLY_DELAY_MS);
+  loadingText.value = '筛选条件已变更，2 秒无新变更后自动筛选…';
+  loading.value = true;
+}
+
 function handleReset() {
+  clearAutoApplyState();
+  for (const key of Object.keys(columnFilters)) {
+    delete columnFilters[key];
+  }
+  tableRef.value?.clearFilter();
+  tableRef.value?.clearSort();
   query.page = 1;
   query.q = undefined;
   query.sort = undefined;
   fetchData();
+}
+
+function handleFilterChange(filters: Record<string, unknown[]>) {
+  const pendingSnapshot: Record<string, unknown[]> = { ...pendingAutoFilters };
+  clearAutoApplyState();
+  applyFilterMap({ ...pendingSnapshot, ...filters });
 }
 
 function handleSort({ prop, order }: { prop?: string; order?: string }) {
@@ -245,7 +361,15 @@ async function handleBatchDelete() {
   await fetchData();
 }
 
-onMounted(fetchData);
+onMounted(() => {
+  fetchData();
+  document.addEventListener('change', handleDocumentCheckboxChange);
+});
+
+onBeforeUnmount(() => {
+  clearAutoApplyState();
+  document.removeEventListener('change', handleDocumentCheckboxChange);
+});
 
 watch(() => [query.q], () => {
   if (query.q === '') query.q = undefined;

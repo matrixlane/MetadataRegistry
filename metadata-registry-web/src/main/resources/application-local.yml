@@ -27,6 +27,6 @@ app:
     secret: please-replace-with-a-long-random-string-of-at-least-32-bytes-XYZ
     expires-minutes: 480
   cors:
-    allowed-origins: http://localhost:5173
+    allowed-origins: http://localhost:18101
   seed:
     enabled: true

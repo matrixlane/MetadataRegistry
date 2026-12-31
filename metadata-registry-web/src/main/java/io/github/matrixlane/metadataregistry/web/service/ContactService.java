@@ -15,6 +15,7 @@ import io.github.matrixlane.metadataregistry.web.dto.contact.ContactBatchRequest
 import io.github.matrixlane.metadataregistry.web.dto.contact.MyContactRequest;
 import io.github.matrixlane.metadataregistry.web.dto.contact.MyContactResponse;
 import io.github.matrixlane.metadataregistry.web.edition.DeploymentEdition;
+import io.github.matrixlane.metadataregistry.web.edition.EditionCapability;
 import io.github.matrixlane.metadataregistry.web.repository.ContactRepository;
 import io.github.matrixlane.metadataregistry.web.repository.IndividualRepository;
 import io.github.matrixlane.metadataregistry.web.repository.OrganizationRepository;
@@ -85,13 +86,31 @@ public class ContactService {
 
     public ContactResponse update(UUID id, ContactRequest request) {
         Contact entity = loadOrThrow(id);
-        applyRequest(entity, request);
+        applyOrganizationAndRole(entity, request.organizationId(), request.roleId());
+        boolean boundPersonalContact = systemSettingService.getEdition() == DeploymentEdition.PERSONAL
+                && contactAccountService.accountIdOfContact(id).isPresent();
+        if (request.individualId() != null) {
+            entity.setIndividual(individualRepository.findById(request.individualId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Individual", request.individualId())));
+        } else if (!boundPersonalContact) {
+            entity.setIndividual(null);
+        }
         return toResponse(contactRepository.save(entity));
     }
 
     public void delete(UUID id) {
         if (!contactRepository.existsById(id)) {
             throw new ResourceNotFoundException("Contact", id);
+        }
+        if (systemSettingService.getEdition() == DeploymentEdition.PERSONAL) {
+            var binding = contactAccountService.accountIdOfContact(id);
+            if (binding.isPresent()) {
+                if (!accountRepository.personalOwner().map(Account::getId).equals(binding)) {
+                    throw new org.springframework.security.access.AccessDeniedException("不能删除其他账户的联系人");
+                }
+                deleteMyContact(binding.get(), id);
+                return;
+            }
         }
         contactRepository.deleteById(id);
     }
@@ -400,7 +419,9 @@ public class ContactService {
                 isDefault);
     }
 
-    public void batchConfigure(ContactBatchRequest request) {        Organization org = organizationRepository.findById(request.organizationId())
+    public void batchConfigure(ContactBatchRequest request) {
+        EditionCapability.ACCOUNT_ASSIGNMENT.require(systemSettingService);
+        Organization org = organizationRepository.findById(request.organizationId())
                 .orElseThrow(() -> new ResourceNotFoundException("Organization", request.organizationId()));
 
         Role role = roleRepository.findByRoleName(request.roleName())

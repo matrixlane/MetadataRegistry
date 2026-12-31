@@ -62,7 +62,7 @@ spring:
     time-zone: Asia/Shanghai
 
 server:
-  port: ${SERVER_PORT:8081}
+  port: ${SERVER_PORT:18001}
   servlet:
     context-path: /
   compression:
@@ -105,7 +105,7 @@ app:
     expires-minutes: ${JWT_EXPIRES_MINUTES:480}
     issuer: metadata-registry
   cors:
-    allowed-origins: ${CORS_ORIGINS:http://localhost:5173}
+    allowed-origins: ${CORS_ORIGINS:http://localhost:18101}
   seed:
     # 演示数据开关：默认关闭。开启后启动时按既有规则灌入 8 条演示 Context
     # （仅当 context 表为空）。静态预置（语言/全局默认策略/占位管理员/标准流转规则）
@@ -145,6 +145,6 @@ mdr:
     # MCP 端口绑定地址：默认回环（个人版本机 Agent 场景；过滤器层另有非回环 403 双保险）
     host: ${MDR_MCP_HOST:127.0.0.1}
     # MCP 监听端口（独立于业务端口）
-    port: ${MDR_MCP_PORT:8082}
+    port: ${MDR_MCP_PORT:18201}
     # 受控写入工具总开关：false 时 MCP 工具清单只含只读工具
     write-tools-enabled: ${MDR_MCP_WRITE_ENABLED:true}

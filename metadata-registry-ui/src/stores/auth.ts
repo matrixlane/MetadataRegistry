@@ -16,6 +16,7 @@ interface LoginResult {
 interface InitWizardStatus {
   initialized: boolean;
   edition?: string | null;
+  capabilities?: string[];
 }
 
 /** Role hierarchy: higher number = more privileges */
@@ -36,6 +37,10 @@ export const useAuthStore = defineStore('auth', () => {
    */
   const initialized = ref<boolean | null>(null);
   const edition = ref<string | null>(null);
+
+  const capabilities = ref<string[]>([]);
+  const canManageUsers = computed(() => initialized.value === true && edition.value === 'TEAM'
+    && capabilities.value.includes('USER_MANAGEMENT'));
 
   const isLoggedIn = computed(() => !!token.value || bypassLogin.value);
   /** 个人版免登录（personal-no-login-registrar-default）：PERSONAL 已初始化时无需任何凭证。 */
@@ -65,6 +70,10 @@ export const useAuthStore = defineStore('auth', () => {
 
   function setInitialized(value: boolean | null) {
     initialized.value = value;
+    if (value !== true) {
+      edition.value = null;
+      capabilities.value = [];
+    }
   }
 
   /** 写入当前部署版本（如初始化向导所选 edition）——bypassLogin 依赖该值。 */
@@ -87,21 +96,14 @@ export const useAuthStore = defineStore('auth', () => {
     if (!force && initialized.value !== null) {
       return initialized.value;
     }
-    try {
-      const status = await fetchInitStatusWithRetry();
-      initialized.value = status.initialized;
-      edition.value = status.edition ?? null;
-      return status.initialized;
-    } catch {
-      // 后端持续不可达：本次导航保守放行（视为已初始化），不弹错误、不缓存。
-      return true;
-    }
+    // 保留导航的降级返回值。探测失败时由 refreshInitialized 清空旧版本及能力。
+    return (await refreshInitialized()) ?? true;
   }
 
   /**
    * 强制刷新初始化状态，返回**本次**刷新的结论：成功返回新的布尔值，失败返回 null。
    *
-   * checkInitialized 在后端不可达时降级返回 true 并保留旧缓存，而重启窗口里的旧缓存
+   * checkInitialized 在后端不可达时降级返回 true。重启窗口里的旧缓存
    * 可能是上一套数据库的结论。调用方若直接用它的返回值做分支判断，会在探测失败时把
    * 用户误送到"已初始化"的首页，因此需要一个能区分"取到了新值"与"没取到"的接口。
    */
@@ -110,8 +112,10 @@ export const useAuthStore = defineStore('auth', () => {
       const status = await fetchInitStatusWithRetry();
       initialized.value = status.initialized;
       edition.value = status.edition ?? null;
+      capabilities.value = status.initialized && Array.isArray(status.capabilities) ? status.capabilities : [];
       return status.initialized;
     } catch {
+      setInitialized(null);
       return null;
     }
   }
@@ -146,7 +150,7 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = result.user;
     localStorage.setItem('token', result.token);
     // Invalidate cached init status so the next navigation check re-fetches
-    initialized.value = null;
+    setInitialized(null);
     return result;
   }
 
@@ -159,7 +163,7 @@ export const useAuthStore = defineStore('auth', () => {
   function logout() {
     token.value = '';
     user.value = null;
-    initialized.value = null;
+    setInitialized(null);
     localStorage.removeItem('token');
     // 活动 Registrar 选择随登录态一并清理（重新进入时按默认注册人员回退）
     localStorage.removeItem('activeRegistrarId');
@@ -180,6 +184,6 @@ export const useAuthStore = defineStore('auth', () => {
   return {
     token, user, isLoggedIn, bypassLogin, isAdmin, isRegistrar, isRegistrarUser, initialized,
     hasRole, setInitialized, setEdition, checkInitialized, refreshInitialized, login, fetchMe, logout, adoptSession,
-    edition,
+    edition, capabilities, canManageUsers,
   };
 });

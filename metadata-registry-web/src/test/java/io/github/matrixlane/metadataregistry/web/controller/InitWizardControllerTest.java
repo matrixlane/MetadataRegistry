@@ -63,6 +63,13 @@ class InitWizardControllerTest {
     private io.github.matrixlane.metadataregistry.web.auth.PersonalEditionAuthenticationFilter personalEditionAuthenticationFilter;
 
     @Test
+    void teamCapabilitiesOnlyAfterCommit() throws Exception {
+        when(initWizardService.getStatus()).thenReturn(new InitWizardStatusResponse(true, "TEAM"));
+        mockMvc.perform(get("/api/v1/init-wizard/status"))
+                .andExpect(jsonPath("$.data.capabilities").value(org.hamcrest.Matchers.hasItem("USER_MANAGEMENT")));
+    }
+
+    @Test
     void getStatus_shouldReturnStatusFromService() throws Exception {
         InitWizardStatusResponse response = new InitWizardStatusResponse(false, null);
         when(initWizardService.getStatus()).thenReturn(response);
@@ -129,7 +136,7 @@ class InitWizardControllerTest {
                 null, null
         );
         when(initWizardService.getStatus())
-                .thenReturn(new InitWizardStatusResponse(false, "PERSONAL"));
+                .thenReturn(new InitWizardStatusResponse(false, null));
 
         mockMvc.perform(post("/api/v1/init-wizard/setup")
                         .contentType(MediaType.APPLICATION_JSON)

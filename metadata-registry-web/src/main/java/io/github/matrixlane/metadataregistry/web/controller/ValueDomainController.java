@@ -1,10 +1,12 @@
 package io.github.matrixlane.metadataregistry.web.controller;
 
+import io.github.matrixlane.metadataregistry.commonfacilities.registration.RegistrationStatus;
 import io.github.matrixlane.metadataregistry.web.common.ApiResponse;
 import io.github.matrixlane.metadataregistry.web.common.PageResponse;
 import io.github.matrixlane.metadataregistry.web.dto.valuedomain.ValueDomainRequest;
 import io.github.matrixlane.metadataregistry.web.dto.valuedomain.ValueDomainResponse;
 import io.github.matrixlane.metadataregistry.web.service.ValueDomainService;
+import io.github.matrixlane.metadataregistry.web.service.ItemListFilters;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -20,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -32,11 +35,18 @@ public class ValueDomainController {
 
     @GetMapping
     @Operation(summary = "分页列出值域",
-            description = "可选 type 过滤：DESCRIBED / LOCAL_ENUMERATED / REFERENCE_ENUMERATED / ENUMERATED（=Local+Reference 任一）")
+            description = "可选 type 过滤：DESCRIBED / LOCAL_ENUMERATED / REFERENCE_ENUMERATED / ENUMERATED（=Local+Reference 任一，支持逗号分隔多值）；可选 status 注册状态过滤（支持逗号分隔多值）；可选 dataTypeId 数据类型 ID 过滤（支持逗号分隔多个 UUID）")
     public ApiResponse<PageResponse<ValueDomainResponse>> list(@RequestParam(required = false) String q,
+                                                               @RequestParam(required = false) String status,
                                                                @RequestParam(required = false) String type,
+                                                               @RequestParam(required = false) String dataTypeId,
                                                                Pageable pageable) {
-        return ApiResponse.ok(PageResponse.of(service.list(q, type, pageable)));
+        List<RegistrationStatus> statuses = ItemListFilters.parseRegistrationStatuses(status);
+        List<UUID> dataTypeIds = ItemListFilters.parseDataTypeIds(dataTypeId);
+        if (statuses.isEmpty() && dataTypeIds.isEmpty()) {
+            return ApiResponse.ok(PageResponse.of(service.list(q, type, pageable)));
+        }
+        return ApiResponse.ok(PageResponse.of(service.list(q, type, statuses, dataTypeIds, pageable)));
     }
 
     @GetMapping("/{id}")

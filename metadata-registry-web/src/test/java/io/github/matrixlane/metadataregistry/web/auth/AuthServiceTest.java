@@ -13,7 +13,6 @@ import io.github.matrixlane.metadataregistry.web.dto.individual.IndividualReques
 import io.github.matrixlane.metadataregistry.web.repository.ContactRepository;
 import io.github.matrixlane.metadataregistry.web.repository.IndividualRepository;
 import io.github.matrixlane.metadataregistry.web.service.SystemSettingService;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -24,10 +23,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
-import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
-import java.nio.file.Paths;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -69,18 +66,42 @@ class AuthServiceTest {
     @InjectMocks
     private AuthService authService;
 
-    private static final String EMERGENCY_CODE_FILE = "emergency-code.txt";
+    @org.junit.jupiter.api.io.TempDir
+    java.nio.file.Path directory;
 
     @BeforeEach
     void setUp() {
-        // Delete emergency-code.txt if it exists to ensure a clean state
-        new File(EMERGENCY_CODE_FILE).delete();
+        org.springframework.test.util.ReflectionTestUtils.setField(authService, "emergencyCodeFile",
+                directory.resolve("emergency-code.txt"));
+        lenient().when(systemSettingService.isInitialized()).thenReturn(true);
+        org.mockito.Mockito.lenient().when(systemSettingService.getEdition())
+                .thenReturn(io.github.matrixlane.metadataregistry.web.edition.DeploymentEdition.TEAM);
     }
 
-    @AfterEach
-    void tearDown() {
-        // Clean up emergency-code.txt
-        new File(EMERGENCY_CODE_FILE).delete();
+    @Test
+    void emergencyFileOnlyForInitializedTeam() {
+        var file = directory.resolve("emergency-code.txt");
+        when(systemSettingService.isInitialized()).thenReturn(false, true, true);
+        authService.initEmergencyCode();
+        assertThat(file).doesNotExist();
+        when(systemSettingService.getEdition()).thenReturn(
+                io.github.matrixlane.metadataregistry.web.edition.DeploymentEdition.PERSONAL,
+                io.github.matrixlane.metadataregistry.web.edition.DeploymentEdition.TEAM);
+        authService.initEmergencyCode();
+        assertThat(file).doesNotExist();
+        authService.initEmergencyCode();
+        assertThat(file).exists();
+    }
+
+    @Test
+    void personalDoesNotIssueCredentialsOrListUsers() {
+        when(systemSettingService.getEdition())
+                .thenReturn(io.github.matrixlane.metadataregistry.web.edition.DeploymentEdition.PERSONAL);
+        assertThatThrownBy(() -> authService.listUsers(org.springframework.data.domain.Pageable.unpaged()))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+        assertThatThrownBy(() -> authService.login(new LoginRequest("admin", "")))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+        org.mockito.Mockito.verifyNoInteractions(userRepository, jwtService);
     }
 
     @Test
@@ -106,7 +127,7 @@ class AuthServiceTest {
     @Test
     @DisplayName("应急登录：超级管理员使用本地 emergency-code.txt 中的应急码登录成功，重新生成应急码且强制改密")
     void login_adminEmergencyLogin_shouldSucceedAndRegenerateEmergencyCode() throws IOException {
-        Files.writeString(Paths.get(EMERGENCY_CODE_FILE), "emergency123");
+        Files.writeString(directory.resolve("emergency-code.txt"), "emergency123");
 
         Account admin = new Account();
         admin.setUsername("admin");
@@ -125,7 +146,7 @@ class AuthServiceTest {
         verify(userRepository).save(admin);
 
         // Verify emergency code is regenerated and changed
-        String newCode = Files.readString(Paths.get(EMERGENCY_CODE_FILE)).trim();
+        String newCode = Files.readString(directory.resolve("emergency-code.txt")).trim();
         assertThat(newCode).isNotEqualTo("emergency123");
         assertThat(newCode).hasSize(10);
     }

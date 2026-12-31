@@ -8,7 +8,6 @@ import io.github.matrixlane.metadataregistry.web.repository.ContactRepository;
 import io.github.matrixlane.metadataregistry.web.repository.IndividualRepository;
 import io.github.matrixlane.metadataregistry.web.service.ContactAccountService;
 import io.github.matrixlane.metadataregistry.web.service.SystemSettingService;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -18,7 +17,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
-import java.io.File;
 import java.util.Base64;
 import java.util.Optional;
 import java.util.UUID;
@@ -70,7 +68,6 @@ class AuthServiceAvatarTest {
 
     @BeforeEach
     void setUp() {
-        new File("emergency-code.txt").delete();
         userId = UUID.randomUUID();
         account = new Account();
         account.setId(userId);
@@ -78,11 +75,6 @@ class AuthServiceAvatarTest {
         account.setSysRole(SystemRole.SUPER_ADMIN);
         lenient().when(userRepository.findById(userId)).thenReturn(Optional.of(account));
         lenient().when(userRepository.save(any(Account.class))).thenAnswer(inv -> inv.getArgument(0));
-    }
-
-    @AfterEach
-    void tearDown() {
-        new File("emergency-code.txt").delete();
     }
 
     private String dataUrl(String mime, byte[] bytes) {

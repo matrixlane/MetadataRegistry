@@ -6,6 +6,8 @@ import AutoImport from 'unplugin-auto-import/vite';
 import Components from 'unplugin-vue-components/vite';
 import { ElementPlusResolver } from 'unplugin-vue-components/resolvers';
 
+const backendPort = process.env.MDR_BACKEND_PORT || process.env.SERVER_PORT || '18001';
+
 export default defineConfig({
   plugins: [
     vue(),
@@ -40,10 +42,11 @@ export default defineConfig({
   },
   server: {
     host: '0.0.0.0',
-    port: 5173,
+    port: 18101,
+    strictPort: true,
     proxy: {
       '/api': {
-        target: 'http://localhost:8081',
+        target: `http://localhost:${backendPort}`,
         changeOrigin: true,
       },
     },

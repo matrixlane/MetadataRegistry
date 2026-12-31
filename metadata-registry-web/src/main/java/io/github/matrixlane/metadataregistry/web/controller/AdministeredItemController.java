@@ -40,11 +40,12 @@ public class AdministeredItemController {
 
     @GetMapping
     @Operation(summary = "分页列出受管项",
-            description = "可按 status 过滤；列出所有 ItemType（DataElement / DataElementConcept / ObjectClass / ...）的受管项")
+            description = "可按 status 过滤，按 q 模糊匹配标识符或名称；列出所有 ItemType（DataElement / DataElementConcept / ObjectClass / ...）的受管项")
     public ApiResponse<PageResponse<AdministeredItemResponse>> list(
             @RequestParam(required = false) RegistrationStatus status,
+            @RequestParam(required = false) String q,
             Pageable pageable) {
-        return ApiResponse.ok(PageResponse.of(service.list(status, pageable)));
+        return ApiResponse.ok(PageResponse.of(service.list(status, q, pageable)));
     }
 
     @GetMapping("/{id}")

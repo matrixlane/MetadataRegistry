@@ -5,7 +5,9 @@
 --
 -- 数据集: WS/T 363-2023《卫生健康信息数据元目录》/ WS/T 364-2023
 --   《卫生健康信息数据元值域代码》（2026-10-12 重印版；2023-10-07 发布、
---   2024-04-01 实施）。行数声明: data_element 2212 / value_domain 2156 / conceptual_domain 2157 / permissible_value 4650 / value_meaning 4650 / data_type 8 / reference_document 34 / registered_item 11185。
+--   2024-04-01 实施），叠加全量 ISO/IEC 11179 衍生元数据语义治理（2026-12-28，
+--   勘误档案见 docs/data-governance/ws-2023-errata-archive.md）。
+--   行数声明: data_element 2212 / value_domain 709 / conceptual_domain 510 / data_element_concept 2144 / object_class 26 / property 36 / measure_class 20 / dimensionality 20 / unit_of_measure 60 / permissible_value 4539 / value_meaning 4523 / data_type 8 / reference_document 34 / registered_item 10286。
 --
 -- 同码两义处置（2026-10-12 闭环；组2/3 于 2026-10-29 按标准现行文本撤销，
 --   scratch/ws-verify/report_duplicate_codes_errata.md）:
@@ -22,7 +24,7 @@
 --     DE08.50.003.00 的 value_domain_id 置 NULL（364 无对应代码表或被
 --     标准删除，属标准 dangling 引用，不再以空壳占位）
 --
--- 生成: 2026-11-20，由 scratch/baseline-rebuild/gen_scripts_sqlserver.py
+-- 生成: 2026-12-30，由 scratch/baseline-rebuild/gen_scripts_sqlserver.py
 --   自 scratch/baseline-rebuild/golden-new.db（transform_golden_v3.py 产物，
 --   全部不变式通过）导出；行序按主键/业务键固定，同日重跑字节一致。
 --

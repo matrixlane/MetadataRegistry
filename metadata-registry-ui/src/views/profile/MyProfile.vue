@@ -10,7 +10,7 @@
       </div>
       <div class="banner-content">
         <div class="avatar-wrapper" @click="triggerFilePick" v-loading="avatarUploading" element-loading-background="rgba(255,255,255,0.6)">
-          <el-avatar :size="110" class="profile-avatar" :src="avatarDataUrl || undefined" icon="UserFilled" />
+          <el-avatar :size="110" class="profile-avatar" :src="avatarDataUrl || undefined" :icon="UserFilled" />
           <div class="avatar-hover-overlay">
             <el-icon><Camera /></el-icon>
           </div>
@@ -18,8 +18,8 @@
         </div>
         <div class="profile-title-info">
           <div class="name-row">
-            <h2>{{ form.name || auth.user?.displayName || auth.user?.username }}</h2>
-            <el-tag size="small" type="primary" effect="dark" class="role-badge">
+            <h2>{{ form.name || (auth.edition === 'PERSONAL' ? '请完善本人姓名' : auth.user?.displayName || auth.user?.username) }}</h2>
+            <el-tag v-if="auth.edition === 'TEAM'" size="small" type="primary" effect="dark" class="role-badge">
               <el-icon><UserFilled /></el-icon> {{ auth.user?.sysRole === 'SUPER_ADMIN' ? '超级管理员' : (auth.user?.isRegistrar ? '注册管理员' : '普通账户') }}
             </el-tag>
           </div>
@@ -61,13 +61,13 @@
               </div>
               <div class="completeness-status">
                 <span class="completeness-label">{{ completenessLabel }}</span>
-                <span class="completeness-tip">完善个人资料有助于提升工作协同效率</span>
+                <span class="completeness-tip">完善个人资料，便于识别成果归属</span>
               </div>
             </div>
           </el-card>
 
           <!-- Account Details Card -->
-          <el-card class="info-card info-card-premium" shadow="hover">
+          <el-card v-if="auth.edition === 'TEAM'" class="info-card info-card-premium" shadow="hover">
             <template #header>
               <div class="card-title-icon">
                 <el-icon class="icon-gradient"><InfoFilled /></el-icon>
@@ -256,6 +256,7 @@
                     {{ $t('common.edit') }}
                   </el-button>
                   <el-button
+                    v-if="canDeleteContact(contact)"
                     link
                     type="danger"
                     size="small"
@@ -385,6 +386,7 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import type { FormInstance, FormRules } from 'element-plus';
 import {
   User,
+  UserFilled,
   Briefcase,
   Postcard,
   Location,
@@ -524,10 +526,13 @@ async function saveContact() {
   });
 }
 
+function canDeleteContact(contact: MyContactResponse) {
+  // 个人版中，只有挂在注册机构下的注册人员必须随机构保留。
+  return auth.edition === 'TEAM' || !contact.isRegistrar || !contact.registrationAuthorityId;
+}
+
 async function deleteContact(contact: MyContactResponse) {
-  // 个人版（含版本未知）：注册人员身份随注册机构存在，后端一律拒绝删除；
-  // UI 仅做体验门控先行提示，团队版全部可删，最终裁决以后端为准
-  if (contact.isRegistrar && auth.edition !== 'TEAM') {
+  if (!canDeleteContact(contact)) {
     ElMessage.warning(t('contactIdentity.registrarDeleteBlocked'));
     return;
   }

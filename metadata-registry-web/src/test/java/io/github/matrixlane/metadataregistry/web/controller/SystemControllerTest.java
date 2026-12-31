@@ -30,8 +30,10 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -61,6 +63,21 @@ class SystemControllerTest {
     @BeforeEach
     void setUp() {
         when(systemSettingService.isInitialized()).thenReturn(true);
+    }
+
+    @Test
+    void personalRejectsRegistrationSettingReadsAndWritesAtControllerBoundary() throws Exception {
+        org.mockito.Mockito.clearInvocations(systemSettingService);
+        when(systemSettingService.getEdition()).thenReturn(io.github.matrixlane.metadataregistry.web.edition.DeploymentEdition.PERSONAL);
+        mockMvc.perform(get("/api/v1/system/settings/allow-user-registration")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/system/settings/new-user-require-audit")).andExpect(status().isForbidden());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .put("/api/v1/system/settings/allow-user-registration").param("allowRegistration", "true"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .put("/api/v1/system/settings/new-user-require-audit").param("requireAudit", "true"))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(factoryResetService);
     }
 
     // =========================================================================

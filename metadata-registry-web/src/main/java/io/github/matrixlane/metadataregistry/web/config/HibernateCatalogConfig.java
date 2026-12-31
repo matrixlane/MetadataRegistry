@@ -33,6 +33,12 @@ public class HibernateCatalogConfig implements HibernatePropertiesCustomizer {
         if (jdbcUrl == null) {
             return;
         }
+        if (jdbcUrl.startsWith("jdbc:sqlite:")) {
+            // Item 的 JOINED 子类与多级 EAGER 关联同时加载会超过 SQLite 的 64 表限制。
+            // 只在 SQLite 上让 Hibernate 分开加载关联，保留显式配置。
+            hibernateProperties.putIfAbsent("hibernate.max_fetch_depth", 0);
+            return;
+        }
         Matcher m = DB_NAME.matcher(jdbcUrl);
         if (m.find() && !m.group(1).isBlank()) {
             hibernateProperties.put("hibernate.default_catalog", m.group(1).trim());

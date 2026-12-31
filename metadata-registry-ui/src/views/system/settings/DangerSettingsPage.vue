@@ -41,11 +41,12 @@
         </template>
         <template #default>
           <ul style="margin: 8px 0 0; padding-left: 18px; line-height: 1.8;">
-            <li>所有用户账号（仅保留默认管理员 admin）</li>
+            <li v-if="isPersonal">本人的个人资料、头像和治理身份</li>
+            <li v-else>所有用户账号（仅保留默认管理员 admin）</li>
             <li>所有注册机构、注册人员、命名空间配置</li>
             <li>所有数据元、数据类型、值域等元数据</li>
             <li>所有映射方案、分类体系</li>
-            <li>所有系统设置（运行模式等）</li>
+            <li>所有系统设置</li>
           </ul>
         </template>
       </el-alert>

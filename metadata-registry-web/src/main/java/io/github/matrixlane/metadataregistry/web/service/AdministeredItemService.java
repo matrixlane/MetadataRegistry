@@ -3,6 +3,7 @@ package io.github.matrixlane.metadataregistry.web.service;
 import io.github.matrixlane.metadataregistry.commonfacilities.basicandcore.basicclasses.ReferenceDocument;
 import io.github.matrixlane.metadataregistry.commonfacilities.basicandcore.core.Item;
 import io.github.matrixlane.metadataregistry.commonfacilities.basicandcore.predefinedtypes.Sign;
+import io.github.matrixlane.metadataregistry.commonfacilities.designationanddefinition.Designation;
 import io.github.matrixlane.metadataregistry.commonfacilities.identification.ScopedIdentifier;
 import io.github.matrixlane.metadataregistry.commonfacilities.registration.AdministeredItem;
 import io.github.matrixlane.metadataregistry.commonfacilities.registration.ConstraintSet;
@@ -27,6 +28,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -45,12 +47,45 @@ public class AdministeredItemService {
 
     @Transactional(readOnly = true)
     public Page<AdministeredItemResponse> list(RegistrationStatus status, Pageable pageable) {
+        return list(status, null, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<AdministeredItemResponse> list(RegistrationStatus status, String q, Pageable pageable) {
         Specification<AdministeredItem> spec = Specification.where(null);
         if (status != null) {
-            spec = spec.and((root, q, cb) ->
+            spec = spec.and((root, query, cb) ->
                     cb.equal(root.get("registrationState").get("registrationStatus"), status));
         }
+        Specification<AdministeredItem> keywordSpec = byKeyword(q);
+        if (keywordSpec != null) {
+            spec = spec.and(keywordSpec);
+        }
         return repository.findAll(spec, pageable).map(this::toResponse);
+    }
+
+    private static Specification<AdministeredItem> byKeyword(String q) {
+        if (q == null || q.isBlank()) {
+            return null;
+        }
+        String like = "%" + q.trim().toLowerCase(Locale.ROOT) + "%";
+        return (root, query, cb) -> {
+            jakarta.persistence.criteria.Subquery<Long> sqName = query.subquery(Long.class);
+            jakarta.persistence.criteria.Root<Designation> d = sqName.from(Designation.class);
+            sqName.select(cb.literal(1L));
+            sqName.where(cb.and(
+                    cb.equal(d.get("item").get("id"), root.get("item").get("id")),
+                    cb.like(cb.lower(d.get("sign").get("value")), like)));
+
+            jakarta.persistence.criteria.Subquery<Long> sqIdentifier = query.subquery(Long.class);
+            jakarta.persistence.criteria.Root<ScopedIdentifier> si = sqIdentifier.from(ScopedIdentifier.class);
+            sqIdentifier.select(cb.literal(1L));
+            sqIdentifier.where(cb.and(
+                    cb.equal(si.get("identifiedItem").get("id"), root.get("id")),
+                    cb.like(cb.lower(si.get("identifier")), like)));
+
+            return cb.or(cb.exists(sqName), cb.exists(sqIdentifier));
+        };
     }
 
     /**

@@ -1,5 +1,6 @@
 package io.github.matrixlane.metadataregistry.web.service;
 
+import io.github.matrixlane.metadataregistry.commonfacilities.registration.RegistrationStatus;
 import io.github.matrixlane.metadataregistry.dataspecification.DataType;
 import io.github.matrixlane.metadataregistry.dataspecification.DataTypeScheme;
 import io.github.matrixlane.metadataregistry.web.common.ResourceNotFoundException;
@@ -15,6 +16,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -29,7 +31,16 @@ public class DataTypeService {
 
     @Transactional(readOnly = true)
     public Page<DataTypeResponse> list(String keyword, Pageable pageable) {
+        return list(keyword, List.of(), pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<DataTypeResponse> list(String keyword, List<RegistrationStatus> statuses, Pageable pageable) {
         Specification<DataType> spec = ObjectClassService.byKeyword(keyword);
+        Specification<DataType> statusSpec = ItemListFilters.byRegistrationStatuses(statuses);
+        if (statusSpec != null) {
+            spec = (spec == null) ? statusSpec : spec.and(statusSpec);
+        }
         var page0 = ItemListSorts.findAll(repository, spec, pageable);
         var preload0 = itemAdministrationService.preloadItemMeta(page0.getContent());
         return page0.map(entity -> toResponse(entity, preload0));

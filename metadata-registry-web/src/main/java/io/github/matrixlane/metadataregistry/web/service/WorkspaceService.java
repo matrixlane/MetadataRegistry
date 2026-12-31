@@ -258,7 +258,7 @@ public class WorkspaceService {
         boolean hasRollbackBaseline = itemId != null
                 && versionHistoryRepository.existsByItemIdAndChangeType(itemId, "BASELINE");
         WorkspaceItemFlags flags = computeFlags(ai, view, accountId, hasRollbackBaseline);
-        return new WorkspaceItemResponse(itemId, itemType, label, registrationStatus,
+        return new WorkspaceItemResponse(itemId, ai.getId(), itemType, label, registrationStatus,
                 administrativeStatusValue, version, hasRollbackBaseline, flags);
     }
 
@@ -312,7 +312,12 @@ public class WorkspaceService {
                             authorityId, RegistrationStatus.RECORDED, RegistrationStatus.QUALIFIED)
                     .orElse(null);
             return rule != null && rule.isRequiresApproval()
-                    && RegistrationProcessService.isQualifiedApprover(active, authorityId, rule);
+                    && RegistrationProcessService.isQualifiedApprover(active, authorityId, rule,
+                        registrationProcessService.personalApproval());
+        }
+        // 个人版只显示当前申请的审核操作，历史多人投票不能使草稿或已驳回项进入待审。
+        if (registrationProcessService.personalApproval()) {
+            return false;
         }
         List<RegistrationTransitionApproval> pending = approvalRepository.findByAdministeredItemId(ai.getId());
         for (RegistrationTransitionApproval approval : pending) {
@@ -321,7 +326,7 @@ public class WorkspaceService {
                             authorityId, approval.getFromStatus(), approval.getToStatus())
                     .orElse(null);
             if (rule != null && rule.isRequiresApproval()
-                    && RegistrationProcessService.isQualifiedApprover(active, authorityId, rule)) {
+                    && RegistrationProcessService.isQualifiedApprover(active, authorityId, rule, false)) {
                 return true;
             }
         }
@@ -352,7 +357,8 @@ public class WorkspaceService {
                         authorityId, RegistrationStatus.RECORDED, RegistrationStatus.QUALIFIED)
                 .orElse(null);
         return rule != null && rule.isRequiresApproval()
-                && RegistrationProcessService.isQualifiedApprover(active, authorityId, rule);
+                && RegistrationProcessService.isQualifiedApprover(active, authorityId, rule,
+                        registrationProcessService.personalApproval());
     }
 
     // =========================================================================

@@ -21,7 +21,7 @@
             {{ row.designations?.find((d: any) => d.languageCode === 'zh-CN')?.value || row.designations?.[0]?.value || '-' }}
           </template>
         </el-table-column>
-        <el-table-column label="状态" width="120">
+        <el-table-column prop="meta.registrationStatus" column-key="status" label="状态" width="120" :filters="statusFilters">
           <template #default="{ row }">
             <el-tag v-if="row.meta?.registrationStatus" size="small" :type="statusType(row.meta?.registrationStatus)">
               {{ (row.meta?.registrationStatus ? $t('registrationStatus.' + row.meta.registrationStatus) : '-') }}
@@ -59,15 +59,26 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { buildRegistrationStatusFilters } from '@/constants/registrationStatus';
 import { Link } from '@element-plus/icons-vue';
 import { contextApi } from '@/api/resources';
 import DataTablePage from '@/components/DataTablePage.vue';
 import ItemFormDialog from '@/components/ItemFormDialog.vue';
+import { useAutoOpenEdit } from '@/composables/useAutoOpenEdit';
 import ContextUsageDialog from '@/components/context/ContextUsageDialog.vue';
 
+const { t } = useI18n();
+const statusFilters = computed(() => buildRegistrationStatusFilters(t));
 const tableRef = ref<InstanceType<typeof DataTablePage>>();
 const dialog = ref<InstanceType<typeof ItemFormDialog>>();
+
+async function openEditById(id: string) {
+  const detail = await contextApi.get(id);
+  await dialog.value?.open(detail);
+}
+useAutoOpenEdit(openEditById);
 const usageDialog = ref<InstanceType<typeof ContextUsageDialog>>();
 const usageContextLabel = ref<string>('');
 

@@ -19,6 +19,11 @@ import io.github.matrixlane.metadataregistry.web.repository.OrganizationReposito
 import io.github.matrixlane.metadataregistry.web.repository.RegistrationTransitionApprovalRepository;
 import io.github.matrixlane.metadataregistry.web.repository.RegistrationTransitionRuleRepository;
 import io.github.matrixlane.metadataregistry.web.repository.VersionHistoryRepository;
+import io.github.matrixlane.metadataregistry.commonfacilities.registration.Registrar;
+import io.github.matrixlane.metadataregistry.commonfacilities.registration.RegistrationAuthority;
+import io.github.matrixlane.metadataregistry.web.dto.workspace.WorkspaceItemView;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -69,6 +74,31 @@ class WorkspaceServiceTest {
     void setUp() {
         accountId = UUID.randomUUID();
         itemId = UUID.randomUUID();
+    }
+
+    @Test
+    void personalDraftDoesNotUseHistoricalVotesForActions() {
+        RegistrationAuthority authority = new RegistrationAuthority();
+        authority.setId(UUID.randomUUID());
+        Registrar registrar = new Registrar();
+        registrar.setRegistrationAuthority(authority);
+        AdministeredItem ai = new AdministeredItem();
+        ai.setId(UUID.randomUUID());
+        ai.setRegistrationAuthority(authority);
+        RegistrationState state = new RegistrationState();
+        state.setRegistrationStatus(RegistrationStatus.INCOMPLETE);
+        state.setAdministrativeStatus(AdministrativeStatus.DRAFT);
+        ai.setRegistrationState(state);
+        var ids = List.of(UUID.randomUUID());
+        var page = PageRequest.of(0, 10);
+        when(contactAccountService.boundContactIdsOfAccount(accountId)).thenReturn(ids);
+        when(administeredItemRepository.findByAdministrativeStatusAndOwnerContacts(
+                AdministrativeStatus.DRAFT, ids, page)).thenReturn(new PageImpl<>(List.of(ai)));
+        when(activeRegistrarService.resolveActiveRegistrar(accountId)).thenReturn(Optional.of(registrar));
+        when(registrationProcessService.personalApproval()).thenReturn(true);
+
+        workspaceService.listItems(WorkspaceItemView.DRAFTS, page, accountId);
+        verify(approvalRepository, never()).findByAdministeredItemId(any());
     }
 
     private Contact newContact(UUID id, Organization organization) {

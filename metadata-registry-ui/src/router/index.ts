@@ -232,13 +232,13 @@ const router = createRouter({
               path: 'users',
               name: 'SystemUsers',
               component: () => import('@/views/app-user/AppUserList.vue'),
-              meta: { title: '用户管理', routeKey: 'app-users', minRole: 'ADMIN' },
+              meta: { title: '用户管理', routeKey: 'app-users', minRole: 'ADMIN', userManagement: true },
             },
             {
               path: 'general',
               name: 'SystemSettingsGeneral',
               component: () => import('@/views/system/settings/GeneralSettingsPage.vue'),
-              meta: { title: '通用', routeKey: 'system-settings', minRole: 'ADMIN' },
+              meta: { title: '通用', routeKey: 'system-settings', minRole: 'ADMIN', userManagement: true },
             },
             {
               path: 'datasource',
@@ -453,6 +453,10 @@ router.beforeEach(async (to) => {
   const minRole = to.meta.minRole as string | undefined;
   if (minRole && !auth.hasRole(minRole)) {
     return '/dashboard';
+  }
+  // 旧路径重定向也必须在加载页面组件前完成能力校验。
+  if (to.meta.userManagement && !auth.canManageUsers) {
+    return '/system/datasource';
   }
 });
 

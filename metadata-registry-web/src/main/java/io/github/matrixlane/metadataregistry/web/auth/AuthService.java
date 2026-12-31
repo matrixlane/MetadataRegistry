@@ -1,5 +1,7 @@
 package io.github.matrixlane.metadataregistry.web.auth;
 
+import io.github.matrixlane.metadataregistry.web.edition.EditionCapability;
+import java.nio.file.Path;
 import io.github.matrixlane.metadataregistry.commonfacilities.basicandcore.basicclasses.Account;
 import io.github.matrixlane.metadataregistry.commonfacilities.basicandcore.basicclasses.SystemRole;
 import io.github.matrixlane.metadataregistry.commonfacilities.basicandcore.basicclasses.Contact;
@@ -24,11 +26,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import jakarta.annotation.PostConstruct;
-import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
-import java.nio.file.Paths;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -55,12 +54,11 @@ public class AuthService {
     private final io.github.matrixlane.metadataregistry.web.service.ContactAccountService contactAccountService;
     private final SystemSettingService systemSettingService;
 
-    private static final String EMERGENCY_CODE_FILE = "emergency-code.txt";
+    private Path emergencyCodeFile = Path.of("emergency-code.txt");
 
-    @PostConstruct
-    public void initEmergencyCode() {
-        File file = new File(EMERGENCY_CODE_FILE);
-        if (!file.exists()) {
+    public synchronized void initEmergencyCode() {
+        if (systemSettingService.isInitialized() && systemSettingService.getEdition() == DeploymentEdition.TEAM
+                && Files.notExists(emergencyCodeFile)) {
             generateAndSaveEmergencyCode();
         }
     }
@@ -68,8 +66,8 @@ public class AuthService {
     private synchronized String generateAndSaveEmergencyCode() {
         String code = generateRandomCode(10);
         try {
-            Files.writeString(Paths.get(EMERGENCY_CODE_FILE), code);
-            log.info("已生成超级管理员应急登录码，并写入本地文件 '{}'。请妥善保存该码以备不时之需。", EMERGENCY_CODE_FILE);
+            Files.writeString(emergencyCodeFile, code);
+            log.info("已生成超级管理员应急登录码，并写入本地文件 '{}'。请妥善保存该码以备不时之需。", emergencyCodeFile);
         } catch (IOException e) {
             log.error("生成或写入应急登录码文件失败", e);
         }
@@ -88,9 +86,9 @@ public class AuthService {
 
     private String readEmergencyCode() {
         try {
-            File file = new File(EMERGENCY_CODE_FILE);
-            if (file.exists()) {
-                return Files.readString(Paths.get(EMERGENCY_CODE_FILE)).trim();
+
+            if (Files.exists(emergencyCodeFile)) {
+                return Files.readString(emergencyCodeFile).trim();
             }
         } catch (IOException e) {
             log.error("读取应急登录码文件失败", e);
@@ -99,13 +97,7 @@ public class AuthService {
     }
 
     public LoginResponse login(LoginRequest request) {
-        // 个人版无登录概念（personal-no-login-registrar-default）：请求体中的用户名与密码
-        // 一律不参与校验，直接签发隐式管理员会话——个人版不存在"忘记密码/被强制改密"场景，
-        // 让 /auth/login 走团队版分支只会把 force_password_reset 重新置位并锁死整个界面。
-        if (systemSettingService.getEdition() == DeploymentEdition.PERSONAL) {
-            return personalAdminSession();
-        }
-
+        EditionCapability.CREDENTIALS.require(systemSettingService);
         Account user = userRepository.findByUsername(request.username())
                 .orElseThrow(() -> new BadCredentialsException("用户名或密码错误"));
         if (!user.isEnabled()) {
@@ -142,7 +134,7 @@ public class AuthService {
             if (dbHash.startsWith("USED:")) {
                 throw new BadCredentialsException("临时密码已失效，请联系管理员重新重置");
             }
-            
+
             String realHash = dbHash;
             boolean isTemp = dbHash.startsWith("TEMP:");
             if (isTemp) {
@@ -160,7 +152,7 @@ public class AuthService {
                 user.setTempPasswordUsed(true);
                 userRepository.save(user);
             }
-            
+
             if (user.isForcePasswordReset()) {
                 forceChangePassword = true;
             }
@@ -174,22 +166,6 @@ public class AuthService {
         String token = jwtService.generateToken(user, forceChangePassword, emergencyLogin,
                 user.isTempPasswordUsed(), isRegistrar(user), isSubmitter(user));
         return LoginResponse.of(token, jwtService.expiresInSeconds(), toProfile(user, forceChangePassword, emergencyLogin, user.isTempPasswordUsed()));
-    }
-
-    /**
-     * 个人版免登录会话：装载系统唯一的 SUPER_ADMIN 签发令牌，语义与
-     * {@code PersonalEditionAuthenticationFilter} 的隐式认证完全一致——密码相关标志
-     * （forceChangePassword / emergencyLogin / tempPasswordUsed）恒为 false，且绝不写
-     * {@code force_password_reset}，因此个人版任何入口都不可能进入强制改密状态。
-     */
-    private LoginResponse personalAdminSession() {
-        Account admin = userRepository.findFirstBySysRole(SystemRole.SUPER_ADMIN)
-                .orElseThrow(() -> new BusinessException("系统尚未完成初始化，请先运行初始化向导"));
-        admin.setLastLoginAt(LocalDateTime.now());
-        userRepository.save(admin);
-        String token = jwtService.generateToken(admin, false, false, false,
-                isRegistrar(admin), isSubmitter(admin));
-        return LoginResponse.of(token, jwtService.expiresInSeconds(), toProfile(admin, false, false, false));
     }
 
     @Transactional(readOnly = true)
@@ -251,6 +227,7 @@ public class AuthService {
     }
 
     public void changePassword(UUID userId, ChangePasswordRequest request, boolean isEmergencyLogin) {
+        EditionCapability.CREDENTIALS.require(systemSettingService);
         Account user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Account", userId));
         
@@ -268,7 +245,7 @@ public class AuthService {
             }
         } else {
             boolean isFirstLoginAdmin = "admin".equals(user.getUsername()) && "NO_PASSWORD".equals(user.getPasswordHash());
-            
+
             if (!isFirstLoginAdmin) {
                 String dbHash = user.getPasswordHash();
                 String realHash = dbHash;
@@ -277,7 +254,7 @@ public class AuthService {
                 } else if (dbHash.startsWith("USED:")) {
                     realHash = dbHash.substring(5);
                 }
-                
+
                 if (!passwordEncoder.matches(request.oldPassword(), realHash)) {
                     throw new BusinessException("原密码不正确");
                 }
@@ -291,6 +268,7 @@ public class AuthService {
     }
 
     public String resetPassword(UUID userId) {
+        EditionCapability.CREDENTIALS.require(systemSettingService);
         Account user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Account", userId));
         if (user.getSysRole() == SystemRole.SUPER_ADMIN) {
@@ -306,10 +284,12 @@ public class AuthService {
 
     @Transactional(readOnly = true)
     public Page<AccountProfileResponse> listUsers(Pageable pageable) {
+        EditionCapability.USER_MANAGEMENT.require(systemSettingService);
         return userRepository.findAll(pageable).map(this::toProfile);
     }
 
     public AccountProfileResponse register(AccountCreateRequest request) {
+        EditionCapability.USER_MANAGEMENT.require(systemSettingService);
         if (!systemSettingService.isAllowUserRegistration()) {
             throw new BusinessException("系统已关闭自主注册功能，请联系管理员");
         }
@@ -327,6 +307,7 @@ public class AuthService {
     }
 
     public AccountProfileResponse createUser(AccountCreateRequest request) {
+        EditionCapability.USER_MANAGEMENT.require(systemSettingService);
         if (userRepository.existsByUsername(request.username())) {
             throw new BusinessException("用户名已存在：" + request.username());
         }
@@ -340,6 +321,7 @@ public class AuthService {
     }
 
     public AccountProfileResponse updateUser(UUID id, AccountUpdateRequest request) {
+        EditionCapability.USER_MANAGEMENT.require(systemSettingService);
         Account user = userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Account", id));
         user.setSysRole(request.sysRole());
@@ -352,6 +334,7 @@ public class AuthService {
     }
 
     public void deleteUser(UUID id) {
+        EditionCapability.USER_MANAGEMENT.require(systemSettingService);
         Account user = userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Account", id));
         if (user.getSysRole() == SystemRole.SUPER_ADMIN) {
@@ -504,6 +487,7 @@ public class AuthService {
     }
 
     public AccountProfileResponse auditAccount(UUID id, boolean enabled) {
+        EditionCapability.USER_MANAGEMENT.require(systemSettingService);
         Account user = userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Account", id));
         user.setEnabled(enabled);

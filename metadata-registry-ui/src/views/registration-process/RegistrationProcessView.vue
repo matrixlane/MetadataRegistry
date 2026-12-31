@@ -182,7 +182,10 @@
             <template v-else>{{ $t('registrationProcess.reviewNone') }}</template>
           </el-descriptions-item>
           <el-descriptions-item :label="$t('registrationProcess.drawerReviewApprover')">
-            <template v-if="selectedRule.requiresApproval && reviewKindOf(selectedRule) === 'up'">
+            <template v-if="selectedRule.requiresApproval && authStore.edition === 'PERSONAL'">
+              {{ $t('registrationProcess.selfApproval') }}
+            </template>
+            <template v-else-if="selectedRule.requiresApproval && reviewKindOf(selectedRule) === 'up'">
               {{ $t('registrationProcess.reviewApproverUp') }}
             </template>
             <template v-else-if="selectedRule.requiresApproval">
@@ -190,7 +193,7 @@
             </template>
             <template v-else>{{ $t('registrationProcess.reviewDirectApprover') }}</template>
           </el-descriptions-item>
-          <template v-if="selectedRule.requiresApproval">
+          <template v-if="selectedRule.requiresApproval && authStore.edition === 'TEAM'">
             <el-descriptions-item :label="$t('registrationProcess.drawerApproverMode')">
               {{
                 selectedRule.approverMode === 'SELECTED_REGISTRARS'

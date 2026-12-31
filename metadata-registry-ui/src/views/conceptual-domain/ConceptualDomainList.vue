@@ -22,12 +22,12 @@
             {{ row.designations?.find((d: any) => d.languageCode === 'zh-CN')?.value || row.designations?.[0]?.value || '-' }}
           </template>
         </el-table-column>
-        <el-table-column prop="type" label="类型" width="140">
+        <el-table-column prop="type" column-key="type" label="类型" width="140" :filters="typeFilters">
           <template #default="{ row }">
             <el-tag size="small" :type="typeTagType(row.type)">{{ typeLabel(row.type) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="meta.registrationStatus" label="状态" width="120">
+        <el-table-column prop="meta.registrationStatus" column-key="status" label="状态" width="120" :filters="statusFilters">
           <template #default="{ row }">
             <el-tag size="small">{{ (row.meta?.registrationStatus ? $t('registrationStatus.' + row.meta.registrationStatus) : '-') }}</el-tag>
           </template>
@@ -179,11 +179,14 @@ import { useRegistryDefaultLanguage } from '@/composables/useRegistryDefaultLang
 
 const { defaultLanguageId } = useRegistryDefaultLanguage();
 
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { buildRegistrationStatusFilters } from '@/constants/registrationStatus';
 import { Plus, Delete } from '@element-plus/icons-vue';
 import { conceptualDomainApi } from '@/api/resources';
 import DataTablePage from '@/components/DataTablePage.vue';
 import ItemFormDialog from '@/components/ItemFormDialog.vue';
+import { useAutoOpenEdit } from '@/composables/useAutoOpenEdit';
 import SmartItemPicker from '@/components/SmartItemPicker.vue';
 import DesignationDefinitionSection from '@/components/DesignationDefinitionSection.vue';
 import ItemAssociationsPanel, { type AssociationPanelSection } from '@/components/ItemAssociationsPanel.vue';
@@ -231,6 +234,11 @@ function typeTagType(t?: string): 'primary' | 'success' | 'warning' | 'info' | '
   return (t && TYPE_TAG_TYPE[t]) || 'info';
 }
 
+const { t } = useI18n();
+const statusFilters = computed(() => buildRegistrationStatusFilters(t));
+const typeFilters = computed(() =>
+  ['DESCRIBED', 'LOCAL_ENUMERATED', 'REFERENCE_ENUMERATED'].map((code) => ({ text: typeLabel(code), value: code }))
+);
 const tableRef = ref<InstanceType<typeof DataTablePage>>();
 const dialog = ref<InstanceType<typeof ItemFormDialog>>();
 
@@ -327,4 +335,8 @@ async function handleDelete(row: Record<string, unknown>) {
     // 失败提示已由 axios 拦截器统一弹出；此处吞掉避免未处理拒绝冒泡到错误边界导致整页崩溃
   }
 }
+useAutoOpenEdit(async (id) => {
+  const detail = await conceptualDomainApi.get(id);
+  await handleEdit(detail as Record<string, any>);
+});
 </script>

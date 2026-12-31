@@ -1,5 +1,6 @@
 package io.github.matrixlane.metadataregistry.web.service;
 
+import io.github.matrixlane.metadataregistry.commonfacilities.registration.RegistrationStatus;
 import io.github.matrixlane.metadataregistry.dataspecification.ConceptualDomain;
 import io.github.matrixlane.metadataregistry.dataspecification.DataElementConcept;
 import io.github.matrixlane.metadataregistry.dataspecification.ObjectClass;
@@ -45,7 +46,16 @@ public class DataElementConceptService {
 
     @Transactional(readOnly = true)
     public Page<DataElementConceptResponse> list(String keyword, Pageable pageable) {
+        return list(keyword, List.of(), pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<DataElementConceptResponse> list(String keyword, List<RegistrationStatus> statuses, Pageable pageable) {
         Specification<DataElementConcept> spec = ObjectClassService.byKeyword(keyword);
+        Specification<DataElementConcept> statusSpec = ItemListFilters.byRegistrationStatuses(statuses);
+        if (statusSpec != null) {
+            spec = (spec == null) ? statusSpec : spec.and(statusSpec);
+        }
         var page0 = ItemListSorts.findAll(repository, spec, pageable);
         var preload0 = itemAdministrationService.preloadItemMeta(page0.getContent());
         return page0.map(entity -> toResponse(entity, preload0));

@@ -48,7 +48,7 @@
         <AppSettingsEntry />
         <el-tag v-if="auth.user" type="primary" effect="light" round style="cursor: pointer;" @click="goToProfile" data-testid="header-user-tag">
           <el-icon><UserFilled /></el-icon>
-          {{ auth.user.displayName || auth.user.username }}
+          {{ auth.user.displayName || (auth.bypassLogin ? '我的' : auth.user.username) }}
         </el-tag>
         <!-- 个人版免登录：无登出概念 -->
         <el-button v-if="!auth.bypassLogin" text type="primary" @click="handleLogout" data-testid="header-logout-btn">

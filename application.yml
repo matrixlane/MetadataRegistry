@@ -54,7 +54,7 @@ spring:
     time-zone: Asia/Shanghai
 
 server:
-  port: ${SERVER_PORT:8081}
+  port: ${SERVER_PORT:18001}
   servlet:
     context-path: /
   compression:
@@ -97,7 +97,7 @@ app:
     expires-minutes: ${JWT_EXPIRES_MINUTES:480}
     issuer: metadata-registry
   cors:
-    allowed-origins: ${CORS_ORIGINS:http://localhost:5173}
+    allowed-origins: ${CORS_ORIGINS:http://localhost:18101}
   seed:
     enabled: ${SEED_ENABLED:true}
 

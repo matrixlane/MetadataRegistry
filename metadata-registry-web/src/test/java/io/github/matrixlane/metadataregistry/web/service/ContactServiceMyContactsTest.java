@@ -1,6 +1,7 @@
 package io.github.matrixlane.metadataregistry.web.service;
 
 import io.github.matrixlane.metadataregistry.commonfacilities.basicandcore.basicclasses.Contact;
+import io.github.matrixlane.metadataregistry.commonfacilities.basicandcore.basicclasses.Individual;
 import io.github.matrixlane.metadataregistry.commonfacilities.basicandcore.basicclasses.Organization;
 import io.github.matrixlane.metadataregistry.commonfacilities.basicandcore.basicclasses.Role;
 import io.github.matrixlane.metadataregistry.commonfacilities.basicandcore.basicclasses.Account;
@@ -53,6 +54,33 @@ class ContactServiceMyContactsTest {
     private ContactService contactService;
 
     private UUID accountId = UUID.randomUUID();
+
+    @Test
+    void personalGenericContactUpdatePreservesBoundIndividualAndDeleteDelegatesToGuard() {
+        Individual individual = new Individual();
+        UUID contactId = UUID.randomUUID();
+        Contact contact = new Contact();
+        contact.setId(contactId);
+        contact.setIndividual(individual);
+        when(systemSettingService.getEdition()).thenReturn(DeploymentEdition.PERSONAL);
+        when(contactRepository.findById(contactId)).thenReturn(Optional.of(contact));
+        when(contactRepository.existsById(contactId)).thenReturn(true);
+        when(bindingService.accountIdOfContact(contactId)).thenReturn(Optional.of(accountId));
+        Account owner = new Account();
+        owner.setId(accountId);
+        when(accountRepository.personalOwner()).thenReturn(Optional.of(owner));
+        Organization organization = new Organization();
+        organization.setId(UUID.randomUUID());
+        when(organizationRepository.findById(organization.getId())).thenReturn(Optional.of(organization));
+        when(contactRepository.save(any(Contact.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        contactService.update(contactId, new io.github.matrixlane.metadataregistry.web.dto.contact.ContactRequest(organization.getId(), null, null));
+        assertThat(contact.getIndividual()).isSameAs(individual);
+
+        when(submissionRecordRepository.existsByContactId(contactId)).thenReturn(true);
+        assertThatThrownBy(() -> contactService.delete(contactId)).isInstanceOf(BusinessException.class);
+        verify(contactRepository, never()).deleteById(any());
+    }
 
     @Test
     void listMyContacts_marksRegistrarAndDefault() {

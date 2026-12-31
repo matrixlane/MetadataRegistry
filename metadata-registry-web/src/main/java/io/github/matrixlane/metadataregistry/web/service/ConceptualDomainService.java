@@ -1,6 +1,7 @@
 package io.github.matrixlane.metadataregistry.web.service;
 
 import io.github.matrixlane.metadataregistry.commonfacilities.basicandcore.basicclasses.Datetime_Period;
+import io.github.matrixlane.metadataregistry.commonfacilities.registration.RegistrationStatus;
 import io.github.matrixlane.metadataregistry.dataspecification.ConceptualDomain;
 import io.github.matrixlane.metadataregistry.dataspecification.DescribedConceptualDomain;
 import io.github.matrixlane.metadataregistry.dataspecification.Dimensionality;
@@ -54,10 +55,20 @@ public class ConceptualDomainService {
 
     @Transactional(readOnly = true)
     public Page<ConceptualDomainResponse> list(String keyword, String type, Pageable pageable) {
+        return list(keyword, type, List.of(), pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ConceptualDomainResponse> list(String keyword, String type,
+                                               List<RegistrationStatus> statuses, Pageable pageable) {
         Specification<ConceptualDomain> spec = ObjectClassService.byKeyword(keyword);
         Specification<ConceptualDomain> typeSpec = byType(type);
         if (typeSpec != null) {
             spec = (spec == null) ? typeSpec : spec.and(typeSpec);
+        }
+        Specification<ConceptualDomain> statusSpec = ItemListFilters.byRegistrationStatuses(statuses);
+        if (statusSpec != null) {
+            spec = (spec == null) ? statusSpec : spec.and(statusSpec);
         }
         var page0 = ItemListSorts.findAll(repository, spec, pageable);
         var preload0 = itemAdministrationService.preloadItemMeta(page0.getContent());
@@ -242,12 +253,30 @@ public class ConceptualDomainService {
      * 按 ConceptualDomainType 过滤的 JPA Specification。
      * - DESCRIBED / LOCAL_ENUMERATED / REFERENCE_ENUMERATED：按实体类型精确匹配
      * - ENUMERATED：等价于"任何枚举子类型"（Local + Reference）
-     * - 未指定或无法识别：返回 null（不过滤）
+     * - 支持逗号分隔多个类型码，各有效类型之间按 OR 合并；无法识别的段忽略，全部无法识别或空串时返回 null（不过滤）
      */
     public static Specification<ConceptualDomain> byType(String type) {
         if (type == null || type.isBlank()) {
             return null;
         }
+        List<Specification<ConceptualDomain>> specs = new ArrayList<>();
+        for (String token : type.split(",")) {
+            Specification<ConceptualDomain> single = bySingleType(token);
+            if (single != null) {
+                specs.add(single);
+            }
+        }
+        if (specs.isEmpty()) {
+            return null;
+        }
+        Specification<ConceptualDomain> combined = specs.get(0);
+        for (int i = 1; i < specs.size(); i++) {
+            combined = combined.or(specs.get(i));
+        }
+        return combined;
+    }
+
+    private static Specification<ConceptualDomain> bySingleType(String type) {
         String normalized = type.trim().toUpperCase(Locale.ROOT);
         return switch (normalized) {
             case "DESCRIBED" -> (root, query, cb) -> cb.equal(root.type(), DescribedConceptualDomain.class);

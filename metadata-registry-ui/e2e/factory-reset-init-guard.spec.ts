@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 /**
  * Regression test for: After factory reset, leaving /init-wizard and re-entering
- * localhost:5173 should land on /init-wizard, not /login.
+ * localhost:18101 should land on /init-wizard, not /login.
  *
  * Before the fix, `SystemSettings.executeReset` did `localStorage.clear()`, which
  * removed the auth token. The next navigation hit the router's "not logged in"
@@ -12,7 +12,7 @@ import { test, expect } from '@playwright/test';
  * The fix moved the init-wizard check to the front of the guard, so the
  * "not initialized" branch fires even when the token is absent.
  */
-test('after factory reset, re-entering localhost:5173 lands on init-wizard, not login', async ({ page }) => {
+test('after factory reset, re-entering localhost:18101 lands on init-wizard, not login', async ({ page }) => {
   // Track init-wizard status: starts true (system running), flips to false after reset.
   let initStatus = true;
 
@@ -80,9 +80,9 @@ test('after factory reset, re-entering localhost:5173 lands on init-wizard, not 
   await page.waitForURL('**/init-wizard');
   await expect(page).toHaveURL(/\/init-wizard/);
 
-  // 2) The bug: leave /init-wizard and re-enter localhost:5173
+  // 2) The bug: leave /init-wizard and re-enter the app root
   // The fix should now redirect back to /init-wizard, NOT to /login.
-  await page.goto('http://localhost:5173/');
+  await page.goto('/');
 
   // 3) The fix's guarantee: URL must contain /init-wizard (or the user is still
   //    on the init-wizard page after the guard runs).

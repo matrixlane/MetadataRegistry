@@ -75,8 +75,9 @@ class WorkspaceControllerTest {
     @Test
     void items_shouldReturnOk() throws Exception {
         when(activeRegistrarService.currentAccountIdOrNull()).thenReturn(UUID.randomUUID());
+        UUID administeredId = UUID.randomUUID();
         WorkspaceItemResponse row = new WorkspaceItemResponse(
-                ITEM_ID, "DataElement", "测试项", RegistrationStatus.INCOMPLETE,
+                ITEM_ID, administeredId, "DataElement", "测试项", RegistrationStatus.INCOMPLETE,
                 "draft", "1.0.0", false,
                 new WorkspaceItemFlags(true, false, false, false, false, false));
         when(workspaceService.listItems(eq(WorkspaceItemView.DRAFTS), any(), any()))
@@ -86,6 +87,7 @@ class WorkspaceControllerTest {
         mockMvc.perform(get("/api/v1/workspace/items")
                         .param("view", "DRAFTS"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].administeredItemId").value(administeredId.toString()))
                 .andExpect(jsonPath("$.data.content[0].itemId").value(ITEM_ID.toString()))
                 .andExpect(jsonPath("$.data.content[0].administrativeStatus").value("draft"))
                 .andExpect(jsonPath("$.data.content[0].flags.canSubmit").value(true));

@@ -58,6 +58,20 @@ class AccountControllerTest {
     void setUp() {
         currentUserId = UUID.randomUUID();
         when(systemSettingService.isInitialized()).thenReturn(true);
+        when(systemSettingService.getEdition()).thenReturn(io.github.matrixlane.metadataregistry.web.edition.DeploymentEdition.TEAM);
+    }
+
+    @Test
+    void personalRejectsAccountManagementBeforeCheckingSelfDeletion() throws Exception {
+        when(systemSettingService.getEdition()).thenReturn(io.github.matrixlane.metadataregistry.web.edition.DeploymentEdition.PERSONAL);
+        var context = org.springframework.security.core.context.SecurityContextHolder.getContext();
+        context.setAuthentication(createAuthToken(currentUserId));
+        try {
+            mockMvc.perform(delete("/api/v1/accounts/{id}", currentUserId)).andExpect(status().isForbidden());
+            org.mockito.Mockito.verifyNoInteractions(authService);
+        } finally {
+            org.springframework.security.core.context.SecurityContextHolder.clearContext();
+        }
     }
 
     private UsernamePasswordAuthenticationToken createAuthToken(UUID id) {

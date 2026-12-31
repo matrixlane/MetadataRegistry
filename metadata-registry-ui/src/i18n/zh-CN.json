@@ -263,6 +263,7 @@
     "drawerApproverMode": "审核人模式",
     "approverModeAll": "全部 Registrar",
     "approverModeSelected": "指定 Registrar",
+    "selfApproval": "本人审批",
     "drawerQuorum": "通过规则",
     "quorumAnyOne": "任一人批准即通过",
     "quorumAtLeast": "至少 {count} 人批准",
@@ -393,7 +394,13 @@
       "approve": "批准",
       "reject": "拒绝",
       "revise": "修订",
-      "rollback": "回退"
+      "rollback": "回退",
+      "detail": "详情"
+    },
+    "detailDrawerTitle": "元数据详情",
+    "tooltips": {
+      "submit": "当管理项具有“不完整”状态时，表示提交人希望让使用本注册库的社区知晓管理项以及任何关联的附件项在其本地领域中的存在。",
+      "requestCandidate": "管理项可由提交人酌情记录为“不完整”或“候选”注册状态。"
     },
     "submitDialogTitle": "批量提交",
     "submitDialogTitleSingle": "提交",

@@ -1,6 +1,7 @@
 package io.github.matrixlane.metadataregistry.web.service;
 
 import io.github.matrixlane.metadataregistry.commonfacilities.registration.AdministeredItem;
+import io.github.matrixlane.metadataregistry.web.edition.DeploymentEdition;
 import io.github.matrixlane.metadataregistry.commonfacilities.registration.AdministrativeStatus;
 import io.github.matrixlane.metadataregistry.commonfacilities.registration.ApproverMode;
 import io.github.matrixlane.metadataregistry.commonfacilities.registration.QuorumType;
@@ -69,6 +70,7 @@ public class RegistrationProcessService {
      * 拒绝直推并标记需审核。
      */
 
+    private final SystemSettingService settings;
     private final RegistrationTransitionRuleRepository ruleRepository;
     private final RegistrationTransitionApprovalRepository approvalRepository;
     private final AdministeredItemRepository administeredItemRepository;
@@ -93,12 +95,17 @@ public class RegistrationProcessService {
         return getProcess(authorityId);
     }
 
+    boolean personalApproval() {
+        return settings.getEdition() == DeploymentEdition.PERSONAL;
+    }
+
     /** 指定注册机构的完整流程定义（含幂等播种）。 */
     public RegistrationProcessResponse getProcess(UUID authorityId) {
         ensureSeed(authorityId);
+        boolean personal = personalApproval();
         List<RegistrationProcessResponse.TransitionRuleView> transitions = ruleRepository
                 .findByRegistrationAuthorityId(authorityId).stream()
-                .map(RegistrationProcessService::toRuleView)
+                .map(rule -> toRuleView(rule, personal))
                 .sorted(Comparator.comparing(RegistrationProcessResponse.TransitionRuleView::from)
                         .thenComparing(RegistrationProcessResponse.TransitionRuleView::to))
                 .toList();
@@ -128,6 +135,7 @@ public class RegistrationProcessService {
         // 调和①③：遍历既有规则——标准集外的种子删除（displayName 非空 = 定制规则，
         // 不动）；标准集内的种子做字段漂移归位（未定制规则的审核配置以默认定义为准）。
         // ElementCollection 子表随父记录级联清理；与下方插入共用同一事务。
+        boolean personal = personalApproval();
         for (RegistrationTransitionRule existing : ruleRepository.findByRegistrationAuthorityId(authorityId)) {
             if (existing.getDisplayName() != null) {
                 continue;
@@ -149,15 +157,16 @@ public class RegistrationProcessService {
                 existing.setRequiresApproval(defaultApproval);
                 changed = true;
             }
-            if (existing.getApproverMode() != ApproverMode.ALL_REGISTRARS) {
+            // 个人版仅在运行时使用单人门槛，不改写已有审核名单及通过人数。
+            if (!personal && existing.getApproverMode() != ApproverMode.ALL_REGISTRARS) {
                 existing.setApproverMode(ApproverMode.ALL_REGISTRARS);
                 changed = true;
             }
-            if (existing.getQuorumType() != QuorumType.ANY_ONE) {
+            if (!personal && existing.getQuorumType() != QuorumType.ANY_ONE) {
                 existing.setQuorumType(QuorumType.ANY_ONE);
                 changed = true;
             }
-            if (existing.getQuorumCount() != null) {
+            if (!personal && existing.getQuorumCount() != null) {
                 existing.setQuorumCount(null);
                 changed = true;
             }
@@ -217,16 +226,16 @@ public class RegistrationProcessService {
                 "未找到注册机构，无法提供注册流程");
     }
 
-    private static RegistrationProcessResponse.TransitionRuleView toRuleView(RegistrationTransitionRule rule) {
+    private static RegistrationProcessResponse.TransitionRuleView toRuleView(RegistrationTransitionRule rule, boolean personal) {
         return new RegistrationProcessResponse.TransitionRuleView(
                 rule.getFromStatus(),
                 rule.getToStatus(),
                 rule.getDisplayName(),
                 rule.isRequiresApproval(),
-                rule.getApproverMode(),
-                rule.getQuorumType(),
-                rule.getQuorumCount(),
-                List.copyOf(rule.getApproverRegistrarIds()),
+                personal ? ApproverMode.ALL_REGISTRARS : rule.getApproverMode(),
+                personal ? QuorumType.ANY_ONE : rule.getQuorumType(),
+                personal ? null : rule.getQuorumCount(),
+                personal ? List.of() : List.copyOf(rule.getApproverRegistrarIds()),
                 rule.isEnabled());
     }
 
@@ -274,11 +283,12 @@ public class RegistrationProcessService {
                 ? Optional.empty()
                 : activeRegistrarService.resolveActiveRegistrar(accountId);
 
+        boolean personal = personalApproval();
         List<AvailableTransitionView> views = new ArrayList<>();
         for (RegistrationTransitionRule rule : rules) {
-            List<RegistrationTransitionApproval> approvals = approvalRepository
+            List<RegistrationTransitionApproval> approvals = personal ? List.of() : approvalRepository
                     .findByAdministeredItemIdAndFromStatusAndToStatus(itemId, from, rule.getToStatus());
-            int quorum = quorumOf(rule);
+            int quorum = personal ? 1 : quorumOf(rule);
             boolean approvedByMe = activeRegistrar
                     .map(r -> approvals.stream().anyMatch(a -> r.getId().equals(registrarIdOf(a))))
                     .orElse(false);
@@ -287,7 +297,7 @@ public class RegistrationProcessService {
             boolean canExecute = !rule.isRequiresApproval()
                     && registrationLifecycleService.canExecuteByRole(from, rule.getToStatus(), role);
             boolean canApprove = rule.isRequiresApproval()
-                    && isQualifiedApprover(activeRegistrar, authorityId, rule)
+                    && isQualifiedApprover(activeRegistrar, authorityId, rule, personal)
                     && !approvedByMe;
             views.add(new AvailableTransitionView(
                     rule.getToStatus(),
@@ -410,14 +420,20 @@ public class RegistrationProcessService {
                     "迁移 %s → %s 不存在或无需审核，请使用执行操作".formatted(from, to));
         }
 
+        boolean personal = personalApproval();
         Registrar approver = (accountId == null ? Optional.<Registrar>empty()
                 : activeRegistrarService.resolveActiveRegistrar(accountId))
-                .filter(r -> r.getRegistrationAuthority() != null
-                        && authorityId.equals(r.getRegistrationAuthority().getId()))
-                .filter(r -> rule.getApproverMode() == ApproverMode.ALL_REGISTRARS
-                        || rule.getApproverRegistrarIds().contains(r.getId()))
+                .filter(r -> isQualifiedApprover(Optional.of(r), authorityId, rule, personal))
                 .orElseThrow(() -> new AccessDeniedException(
                         "仅该项所属注册机构审核人集合内的活动 Registrar 可批准该迁移"));
+
+        if (personal) {
+            // 需本人明确确认。旧票不参与计数，也不阻塞本次确认。
+            approvalRepository.deleteByAdministeredItemId(itemId);
+            registrationLifecycleService.applyTransition(itemId, to,
+                    "批准生效：%s → %s（本人批准）".formatted(from, to));
+            return new ApprovalResultResponse(true, availableTransitions(itemId, accountId));
+        }
 
         if (approvalRepository.existsByAdministeredItemIdAndFromStatusAndToStatusAndRegistrarId(
                 itemId, from, to, approver.getId())) {
@@ -498,20 +514,18 @@ public class RegistrationProcessService {
                     "迁移 RECORDED → QUALIFIED 不存在或无需审核，无法驳回");
         }
 
+        boolean personal = personalApproval();
         List<RegistrationTransitionApproval> pendingApprovals = approvalRepository
                 .findByAdministeredItemIdAndFromStatusAndToStatus(
                         itemId, RegistrationStatus.RECORDED, RegistrationStatus.QUALIFIED);
-        if (pendingApprovals.isEmpty()) {
+        if (!personal && pendingApprovals.isEmpty()) {
             throw new BusinessException(ApiCodes.NO_PENDING_QUALIFICATION_APPLICATION,
                     "无进行中的 RECORDED → QUALIFIED 申请，无法驳回");
         }
 
         Registrar approver = (accountId == null ? Optional.<Registrar>empty()
                 : activeRegistrarService.resolveActiveRegistrar(accountId))
-                .filter(r -> r.getRegistrationAuthority() != null
-                        && authorityId.equals(r.getRegistrationAuthority().getId()))
-                .filter(r -> rule.getApproverMode() == ApproverMode.ALL_REGISTRARS
-                        || rule.getApproverRegistrarIds().contains(r.getId()))
+                .filter(r -> isQualifiedApprover(Optional.of(r), authorityId, rule, personal))
                 .orElseThrow(() -> new AccessDeniedException(
                         "仅该项所属注册机构审核人集合内的活动 Registrar 可驳回该申请"));
 
@@ -585,11 +599,11 @@ public class RegistrationProcessService {
      */
     public static boolean isQualifiedApprover(Optional<Registrar> activeRegistrar,
                                                UUID authorityId,
-                                               RegistrationTransitionRule rule) {
-        return activeRegistrar
+                                               RegistrationTransitionRule rule, boolean personal) {
+        return rule.isEnabled() && activeRegistrar
                 .filter(r -> r.getRegistrationAuthority() != null
                         && r.getRegistrationAuthority().getId().equals(authorityId))
-                .filter(r -> rule.getApproverMode() == ApproverMode.ALL_REGISTRARS
+                .filter(r -> personal || rule.getApproverMode() == ApproverMode.ALL_REGISTRARS
                         || rule.getApproverRegistrarIds().contains(r.getId()))
                 .isPresent();
     }

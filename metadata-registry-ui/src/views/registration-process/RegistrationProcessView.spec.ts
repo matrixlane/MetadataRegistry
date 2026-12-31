@@ -17,9 +17,10 @@ class ResizeObserverStub {
 }
 (globalThis as any).ResizeObserver = ResizeObserverStub;
 
-const authMock = vi.hoisted(() => ({ isAdmin: false }));
+const authMock = vi.hoisted(() => ({ isAdmin: false, edition: 'TEAM' }));
 vi.mock('@/stores/auth', () => ({
   useAuthStore: () => ({
+    get edition() { return authMock.edition; },
     get isAdmin() {
       return authMock.isAdmin;
     },
@@ -291,6 +292,20 @@ describe('RegistrationProcessView', () => {
     expect(laneYOf(pathOf())).toBe(120);
     // 拖动后热区仍在（选中态保持），可继续拖
     expect(wrapper.findAll('.ortho-seg')).toHaveLength(3);
+  });
+
+  it('个人版只显示本人审批，不要求其他注册人员', async () => {
+    authMock.edition = 'PERSONAL';
+    try {
+      const wrapper = await mountView();
+      await wrapper.find('.vue-flow__edge[data-id="RECORDED->QUALIFIED"]').trigger('dblclick');
+      await flushPromises();
+      const detail = wrapper.find('[data-test="rule-detail"]').text();
+      expect(detail).toContain('本人审批');
+      expect(detail).not.toMatch(/全部 Registrar|通过规则/);
+    } finally {
+      authMock.edition = 'TEAM';
+    }
   });
 
   it('双击需审核边打开抽屉，展示审核配置与功能性说明', async () => {

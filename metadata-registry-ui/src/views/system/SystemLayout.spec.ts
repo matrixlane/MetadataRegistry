@@ -32,15 +32,23 @@ describe('SystemLayout', () => {
     // 与 mountLayout 注入同一个 Pinia，edition 才能被组件读到
     pinia = createPinia();
     setActivePinia(pinia);
-    useAuthStore().edition = null;
+    useAuthStore().edition = 'TEAM';
+    useAuthStore().capabilities = ['USER_MANAGEMENT'];
     useAuthStore().initialized = true;
+  });
+
+  it('未获取能力时不展示团队入口', async () => {
+    useAuthStore().capabilities = [];
+    const wrapper = await mountLayout('/system/datasource');
+    expect(wrapper.find('[data-testid="system-nav-general"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="system-nav-users"]').exists()).toBe(false);
   });
 
   it('个人版不渲染用户管理菜单项', async () => {
     useAuthStore().edition = 'PERSONAL';
     const wrapper = await mountLayout('/system/general');
     expect(wrapper.find('[data-testid="system-nav-users"]').exists()).toBe(false);
-    expect(wrapper.find('[data-testid="system-nav-general"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="system-nav-general"]').exists()).toBe(false);
   });
 
   it('渲染一级平面菜单：通用/用户管理/数据库设置/危险区域', async () => {

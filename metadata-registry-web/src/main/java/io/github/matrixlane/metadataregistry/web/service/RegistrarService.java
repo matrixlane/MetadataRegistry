@@ -15,6 +15,8 @@ import io.github.matrixlane.metadataregistry.web.repository.OrganizationReposito
 import io.github.matrixlane.metadataregistry.web.repository.RegistrarRepository;
 import io.github.matrixlane.metadataregistry.web.repository.RegistrationAuthorityRepository;
 import io.github.matrixlane.metadataregistry.web.auth.AccountRepository;
+import io.github.matrixlane.metadataregistry.web.edition.DeploymentEdition;
+import org.springframework.security.access.AccessDeniedException;
 import io.github.matrixlane.metadataregistry.web.repository.RoleRepository;
 import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.JoinType;
@@ -34,6 +36,7 @@ import java.util.UUID;
 @Transactional
 public class RegistrarService {
 
+    private final SystemSettingService settings;
     private final RegistrarRepository registrarRepository;
     private final RegistrationAuthorityRepository registrationAuthorityRepository;
     private final AccountRepository accountRepository;
@@ -93,6 +96,13 @@ public class RegistrarService {
 
     public RegistrarResponse update(UUID id, RegistrarRequest request) {
         Registrar entity = loadOrThrow(id);
+        if (settings.getEdition() == DeploymentEdition.PERSONAL
+                && request.registrationAuthorityId() != null
+                && (entity.getRegistrationAuthority() == null
+                    || !request.registrationAuthorityId().equals(entity.getRegistrationAuthority().getId()))
+                && contactAccountService.accountIdOfContact(id).isPresent()) {
+            throw new AccessDeniedException("已绑定的注册人员不能转移到其他注册机构");
+        }
         applyRequest(entity, request);
         Registrar saved = registrarRepository.save(entity);
         applyAccountBinding(saved.getId(), request.userId());
@@ -102,6 +112,10 @@ public class RegistrarService {
     public void delete(UUID id) {
         if (!registrarRepository.existsById(id)) {
             throw new ResourceNotFoundException("Registrar", id);
+        }
+        if (settings.getEdition() == DeploymentEdition.PERSONAL
+                && contactAccountService.accountIdOfContact(id).isPresent()) {
+            throw new AccessDeniedException("请通过本人身份或所属注册机构维护已绑定的注册人员");
         }
         registrarRepository.deleteById(id);
     }
@@ -160,6 +174,14 @@ public class RegistrarService {
      * userId 非空时 upsert 绑定,为空时解绑(语义同字段时代 setAccount(null))。
      */
     private void applyAccountBinding(UUID registrarId, java.util.UUID userId) {
+        if (settings.getEdition() == DeploymentEdition.PERSONAL) {
+            // 通用资料编辑不改变本人绑定，身份创建由“我的”或机构向导处理。
+            if (userId != null && (!contactAccountService.accountIdOfContact(registrarId).filter(userId::equals).isPresent()
+                    || accountRepository.personalOwner().filter(a -> userId.equals(a.getId())).isEmpty())) {
+                throw new AccessDeniedException("个人版不支持指派账户");
+            }
+            return;
+        }
         if (userId != null) {
             Account account = accountRepository.findById(userId)
                     .orElseThrow(() -> new ResourceNotFoundException("Account", userId));

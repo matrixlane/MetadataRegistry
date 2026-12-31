@@ -65,6 +65,7 @@ import { ref } from 'vue';
 import { dimensionalityApi } from '@/api/resources';
 import DataTablePage from '@/components/DataTablePage.vue';
 import ItemFormDialog from '@/components/ItemFormDialog.vue';
+import { useAutoOpenEdit } from '@/composables/useAutoOpenEdit';
 import SmartItemPicker from '@/components/SmartItemPicker.vue';
 
 const tableRef = ref<InstanceType<typeof DataTablePage>>();
@@ -113,4 +114,8 @@ async function handleDelete(row: Record<string, unknown>) {
     // 失败提示已由 axios 拦截器统一弹出；此处吞掉避免未处理拒绝冒泡到错误边界导致整页崩溃
   }
 }
+useAutoOpenEdit(async (id) => {
+  const detail = await dimensionalityApi.get(id);
+  await handleEdit(detail as Record<string, any>);
+});
 </script>

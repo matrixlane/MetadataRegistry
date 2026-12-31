@@ -33,7 +33,7 @@
               </div>
               <div class="mode-info">
                 <h4>个人版 (默认)</h4>
-                <p>单机部署，开箱即用。默认使用内置 SQLite 数据库，也支持配置独立数据库。适合个人或小团队独立开展数据治理。</p>
+                <p>单人本地使用，免登录。可维护本人资料、管理多个注册机构并审批自己的成果。默认使用 SQLite，也可配置独立数据库。</p>
               </div>
               <div v-if="form.edition === 'PERSONAL'" class="mode-badge-active">
                 <el-icon><Check /></el-icon>已选择
@@ -50,7 +50,7 @@
               </div>
               <div class="mode-info">
                 <h4>团队版</h4>
-                <p>局域网部署，多部门协作。需配置独立数据库（SQL Server / 达梦），提供完整的注册机构治理配置，并支持多注册机构策略。</p>
+                <p>支持多用户登录、权限分配、多注册机构和协同审核。需配置独立数据库（SQL Server / 达梦）。</p>
               </div>
               <div v-if="form.edition === 'TEAM'" class="mode-badge-active">
                 <el-icon><Check /></el-icon>已选择
@@ -273,8 +273,8 @@
             </div>
             <div v-else class="setting-item">
               <div class="setting-label-section">
-                <h4>当前超级管理员自动成为该机构的注册人员</h4>
-                <p>个人版下无需选择：当前超级管理员将自动兼任该注册机构的注册人员。</p>
+                <h4>本人自动成为该机构的注册人员</h4>
+                <p>可在“我的”中维护本人的注册人员身份。</p>
               </div>
               <el-tag type="success" effect="dark" size="large">自动</el-tag>
             </div>
@@ -403,14 +403,14 @@
           <template v-if="form.edition === 'PERSONAL'">
             <h3 class="step-title">完成初始化</h3>
             <p class="step-desc">
-              个人版无需设置管理员账户，将使用内置账户默认登录，完成初始化即可直接进入应用。
+              个人版无需登录或设置密码，完成初始化后即可进入应用。
             </p>
             <el-alert type="info" :closable="false" show-icon class="mb-4">
               <template #title>
-                <strong>当前管理员账户：</strong>admin（内置）
+                <strong>系统会为本人保留一个本地账户</strong>
                 <br />
                 <span style="font-size: 13px;">
-                  个人版不签发任何登录令牌，访问将以管理员身份直接进行（激活的注册机构等状态保存在本浏览器）。
+                  可在“我的”中完善资料和治理身份，方便日后追溯成果归属。
                 </span>
               </template>
             </el-alert>
@@ -826,7 +826,7 @@ const lastStepIndex = computed(() => {
 // 这三者是开展数据治理工作的先决条件；注册规范由向导配置表 28 属性、系统
 // 以默认值预填，个人版同样以预填默认值保持精简体验。
 const displaySteps = computed(() => {
-  return ['版本选择', '数据库', '注册规范', '注册机构', '命名空间', '管理员账户'];
+  return ['版本选择', '数据库', '注册规范', '注册机构', '命名空间', form.edition === 'PERSONAL' ? '完成初始化' : '管理员账户'];
 });
 
 const displayActive = computed(() => {
@@ -929,15 +929,9 @@ async function callSetup(): Promise<void> {
         user: loginResponse.user,
       });
     } else {
-      // 个人版免登录：后端不签发令牌，前端直接进入已初始化态。
-      // 必须同步写入 edition——bypassLogin（免登录判定/登出按钮隐藏）依赖该值，
-      // 否则路由守卫会因 edition 为空把用户弹回登录页。
-      // 先清掉浏览器可能残留的旧部署令牌（库已重建、账号 UUID 已变）：请求拦截器
-      // 否则会一路携带它，个人版隐式管理员认证被 Bearer 头绕过，/auth/me 404
-      // （Account not found）。
+      // 此时只完成 setup，须等 commit 成功后才能进入应用。
       auth.logout();
-      auth.setInitialized(true);
-      auth.setEdition(form.edition);
+      auth.setInitialized(false);
     }
   } finally {
     loading.value = false;
@@ -1377,8 +1371,7 @@ async function handleCommit() {
       setupCommitted.value = true;
       // 与 callSetup 同理：清除可能残留的旧令牌后再进入免登录态
       auth.logout();
-      auth.setInitialized(true);
-      auth.setEdition(form.edition);
+      await auth.refreshInitialized();
       ElMessage.success('系统初始化成功！');
       router.push('/dashboard');
     } catch (e) {

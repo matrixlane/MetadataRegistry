@@ -245,6 +245,7 @@
     "drawerApproverMode": "Approver mode",
     "approverModeAll": "All registrars",
     "approverModeSelected": "Selected registrars",
+    "selfApproval": "Self-approval",
     "drawerQuorum": "Quorum rule",
     "quorumAnyOne": "Any single approval suffices",
     "quorumAtLeast": "At least {count} approvals",
@@ -375,7 +376,13 @@
       "approve": "Approve",
       "reject": "Reject",
       "revise": "Revise",
-      "rollback": "Rollback"
+      "rollback": "Rollback",
+      "detail": "Detail"
+    },
+    "detailDrawerTitle": "Metadata Details",
+    "tooltips": {
+      "submit": "When an administered item has the \"Incomplete\" status, this means that the submitter wishes to make the community that uses this registry aware of the existence of an administered item, and any associated attached items in their local domain.",
+      "requestCandidate": "An administered item may be recorded as \"Incomplete\" or \"Candidate\" registration status, as the submitter deems appropriate."
     },
     "submitDialogTitle": "Batch Submit",
     "submitDialogTitleSingle": "Submit",

@@ -6,7 +6,7 @@ param(
     [string]$JarPath = '',
     [string]$WorkingDirectory = '',
     [string]$LogDirectory = '',
-    [ValidateRange(1, 65535)][int]$Port = 8081,
+    [ValidateRange(1, 65535)][int]$Port = 18001,
     [ValidateRange(1, 3600)][int]$StartupTimeoutSeconds = 180,
     [ValidateRange(1, 3600)][int]$RecoveryTimeoutSeconds = 180,
     [ValidateRange(1, 30)][int]$HttpTimeoutSeconds = 5,

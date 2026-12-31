@@ -38,7 +38,7 @@ class McpEndpointGuardFilterTest {
 
     @Test
     void nonLoopbackSource_shouldReturn403() throws Exception {
-        MockHttpServletResponse response = invoke(request(8082, "192.168.1.10", "/mcp"));
+        MockHttpServletResponse response = invoke(request(properties.getPort(), "192.168.1.10", "/mcp"));
         assertThat(response.getStatus()).isEqualTo(403);
     }
 
@@ -46,7 +46,7 @@ class McpEndpointGuardFilterTest {
     void loopbackMcpPort_shouldPassThrough() throws Exception {
         AtomicBoolean invoked = new AtomicBoolean();
         MockHttpServletResponse response = new MockHttpServletResponse();
-        filter.doFilter(request(8082, "127.0.0.1", "/mcp"), response, chainRecording(invoked));
+        filter.doFilter(request(properties.getPort(), "127.0.0.1", "/mcp"), response, chainRecording(invoked));
         assertThat(response.getStatus()).isEqualTo(200);
         assertThat(invoked).isTrue();
     }
@@ -55,7 +55,7 @@ class McpEndpointGuardFilterTest {
     void nonMcpPath_shouldBeSkipped() throws Exception {
         AtomicBoolean invoked = new AtomicBoolean();
         MockHttpServletResponse response = new MockHttpServletResponse();
-        filter.doFilter(request(8082, "127.0.0.1", "/api/v1/metadata/search"), response,
+        filter.doFilter(request(properties.getPort(), "127.0.0.1", "/api/v1/metadata/search"), response,
                 chainRecording(invoked));
         assertThat(response.getStatus()).isEqualTo(200);
         assertThat(invoked).isTrue();

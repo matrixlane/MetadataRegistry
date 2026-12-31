@@ -2,6 +2,7 @@ package io.github.matrixlane.metadataregistry.web.service;
 
 import io.github.matrixlane.metadataregistry.commonfacilities.basicandcore.core.Context;
 import io.github.matrixlane.metadataregistry.commonfacilities.basicandcore.core.Item;
+import io.github.matrixlane.metadataregistry.commonfacilities.registration.RegistrationStatus;
 import io.github.matrixlane.metadataregistry.commonfacilities.registration.RegistrySpecification;
 import io.github.matrixlane.metadataregistry.web.common.ResourceNotFoundException;
 import io.github.matrixlane.metadataregistry.web.dto.context.ContextUsageAssociation;
@@ -47,7 +48,16 @@ public class ContextService {
 
     @Transactional(readOnly = true)
     public Page<ContextResponse> list(String keyword, Pageable pageable) {
+        return list(keyword, List.of(), pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ContextResponse> list(String keyword, List<RegistrationStatus> statuses, Pageable pageable) {
         Specification<Context> spec = byKeyword(keyword);
+        Specification<Context> statusSpec = ItemListFilters.byRegistrationStatuses(statuses);
+        if (statusSpec != null) {
+            spec = (spec == null) ? statusSpec : spec.and(statusSpec);
+        }
         var page0 = ItemListSorts.findAll(repository, spec, pageable);
         var preload0 = itemAdministrationService.preloadItemMeta(page0.getContent());
         return page0.map(entity -> toResponse(entity, preload0));

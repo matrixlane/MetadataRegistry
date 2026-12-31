@@ -1,5 +1,6 @@
 package io.github.matrixlane.metadataregistry.web.service;
 
+import io.github.matrixlane.metadataregistry.web.edition.EditionCapability;
 import io.github.matrixlane.metadataregistry.commonfacilities.basicandcore.basicclasses.Organization;
 import io.github.matrixlane.metadataregistry.commonfacilities.basicandcore.basicclasses.Account;
 import io.github.matrixlane.metadataregistry.web.auth.AccountRepository;
@@ -23,18 +24,21 @@ import java.util.stream.Collectors;
 @Transactional
 public class NamespacePermissionService {
 
+    private final SystemSettingService settings;
     private final NamespacePermissionRepository repository;
     private final AccountRepository accountRepository;
     private final OrganizationRepository organizationRepository;
 
     @Transactional(readOnly = true)
     public List<NamespacePermissionResponse> getPermissions(UUID namespaceId) {
+        EditionCapability.ACCOUNT_ASSIGNMENT.require(settings);
         return repository.findByNamespaceId(namespaceId).stream()
                 .map(this::toResponse)
                 .collect(Collectors.toList());
     }
 
     public NamespacePermissionResponse savePermission(UUID namespaceId, NamespacePermissionRequest request) {
+        EditionCapability.ACCOUNT_ASSIGNMENT.require(settings);
         Optional<NamespacePermission> existing;
         if (request.appUserId() != null) {
             existing = repository.findByNamespaceIdAndAccountId(namespaceId, request.appUserId());
@@ -61,6 +65,7 @@ public class NamespacePermissionService {
     }
 
     public void deletePermission(UUID id) {
+        EditionCapability.ACCOUNT_ASSIGNMENT.require(settings);
         if (!repository.existsById(id)) {
             throw new ResourceNotFoundException("NamespacePermission", id);
         }

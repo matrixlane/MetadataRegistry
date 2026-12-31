@@ -86,8 +86,14 @@ public class PersonalEditionAuthenticationFilter extends OncePerRequestFilter {
         boolean alreadyAuthenticatedUser = existing != null
                 && existing.getPrincipal() instanceof AuthenticatedUser;
         if (!alreadyAuthenticatedUser && isPersonalEdition()) {
-            accountRepository.getObject().findFirstBySysRole(SystemRole.SUPER_ADMIN)
-                    .ifPresent(this::authenticateAsImplicitAdmin);
+            var owner = accountRepository.getObject().personalOwner();
+            if (owner.isEmpty()) {
+                response.setStatus(HttpServletResponse.SC_CONFLICT);
+                response.setContentType("application/json;charset=UTF-8");
+                response.getWriter().write("{\"code\":409,\"message\":\"无法唯一确定个人版本人账户，请检查本地账户数据\"}");
+                return;
+            }
+            authenticateAsImplicitAdmin(owner.get());
             filterChain.doFilter(new AuthorizationHiddenRequest(request), response);
             return;
         }
@@ -124,14 +130,14 @@ public class PersonalEditionAuthenticationFilter extends OncePerRequestFilter {
         // 未初始化时同为 null → 非个人版，行为一致）
         io.github.matrixlane.metadataregistry.web.bootstrap.InitializationStatusProvider provider = statusProvider;
         if (provider != null) {
-            return provider.getEdition() == DeploymentEdition.PERSONAL;
+            return provider.getEdition() == DeploymentEdition.PERSONAL && provider.isInitialized();
         }
         SystemSettingService settings = systemSettingService.getIfAvailable();
         if (settings == null) {
             log.warn("个人版自动认证过滤器缺少 SystemSettingService，隐式管理员认证降级为 no-op");
             return false;
         }
-        return settings.getEdition() == DeploymentEdition.PERSONAL;
+        return settings.getEdition() == DeploymentEdition.PERSONAL && settings.isInitialized();
     }
 
     private void authenticateAsImplicitAdmin(Account admin) {

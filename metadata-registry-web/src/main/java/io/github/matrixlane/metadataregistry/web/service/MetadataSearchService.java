@@ -95,7 +95,7 @@ public class MetadataSearchService {
     /**
      * Unified search across all metadata entities.
      *
-     * @param keyword            模糊匹配 designation / definition / scoped_identifier
+     * @param keyword            模糊匹配 designation / definition / scoped_identifier；规范 UUID 时精确匹配 item / administered_item 主键
      * @param type               实体类型筛选（如 "DataElement"，多选由调用方以英文逗号分隔拼好后传入）
      * @param status             注册状态
      * @param contextId          上下文筛选
@@ -143,26 +143,27 @@ public class MetadataSearchService {
             }
         }
 
-        // 模糊匹配模式：仅在精确匹配未设置时启用，避免双轨混合
-        if (keywordPattern != null && identifierExact == null) {
-            where.append(" AND (EXISTS (SELECT 1 FROM " + t("designation") + " d WHERE d.item_id = i.id AND LOWER(d.value) LIKE ?)");
-            where.append(" OR EXISTS (SELECT 1 FROM " + t("definition") + " df WHERE df.item_id = i.id AND LOWER(df.value) LIKE ?)");
-            where.append(" OR EXISTS (SELECT 1 FROM " + t("scoped_identifier") + " si2 WHERE si2.identified_item_id = ai.id AND LOWER(si2.identifier) LIKE ?)");
+        // UUID 关键字（picker fetchById 回填、useItemLabelCache 标签反查）：只走主键/受管项 ID 等值。
+        // 不与 '%uuid%' LIKE 混用 OR，否则 SQLite 全扫 administered_item 并逐行全扫无索引的 scoped_identifier
+        UUID keywordUuid = identifierExact == null ? parseUuidOrNull(keyword) : null;
+        if (keywordUuid != null) {
+            Object uuidParam = env.toJdbcUuid(keywordUuid);
+            where.append(" AND (i.id = ? OR ai.id = ?)");
+            countParams.add(uuidParam);
+            countParams.add(uuidParam);
+            selectParams.add(uuidParam);
+            selectParams.add(uuidParam);
+        } else if (keywordPattern != null && identifierExact == null) {
+            // IN 子查询每路只物化扫描一次；相关 EXISTS 在无 scoped_identifier(identified_item_id) 索引时逐行全扫
+            where.append(" AND (i.id IN (SELECT d.item_id FROM " + t("designation") + " d WHERE LOWER(d.value) LIKE ?)");
+            where.append(" OR i.id IN (SELECT df.item_id FROM " + t("definition") + " df WHERE LOWER(df.value) LIKE ?)");
+            where.append(" OR ai.id IN (SELECT si2.identified_item_id FROM " + t("scoped_identifier") + " si2 WHERE LOWER(si2.identifier) LIKE ?))");
             countParams.add(keywordPattern);
             countParams.add(keywordPattern);
             countParams.add(keywordPattern);
             selectParams.add(keywordPattern);
             selectParams.add(keywordPattern);
             selectParams.add(keywordPattern);
-            // smart-item-picker 回填（fetchById）以 item UUID 为关键字：上述三类文本字段
-            // 均不含 item 主键值，须追加 i.id 等值匹配，否则已选关联项反查不到、无法回显
-            UUID keywordUuid = parseUuidOrNull(keyword);
-            if (keywordUuid != null) {
-                where.append(" OR i.id = ?");
-                countParams.add(env.toJdbcUuid(keywordUuid));
-                selectParams.add(env.toJdbcUuid(keywordUuid));
-            }
-            where.append(")");
         }
 
         // 类型筛选（D5 决议）：itemType 由 CASE 表达式推导，故 SQL 用 EXISTS 多类型短路
@@ -420,13 +421,20 @@ public class MetadataSearchService {
                 submissionRecordSummaries);
     }
 
-    /** 关键字可解析为 UUID 时返回之（首尾空白容忍），否则返回 null。 */
+    private static final java.util.regex.Pattern CANONICAL_UUID_PATTERN = java.util.regex.Pattern.compile(
+            "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
+
+    /** 关键字为规范 36 位 UUID 时返回之（首尾空白容忍），否则返回 null（UUID.fromString 容忍缩写段，须先卡格式）。 */
     private static UUID parseUuidOrNull(String keyword) {
         if (keyword == null) {
             return null;
         }
+        String trimmed = keyword.trim();
+        if (!CANONICAL_UUID_PATTERN.matcher(trimmed).matches()) {
+            return null;
+        }
         try {
-            return UUID.fromString(keyword.trim());
+            return UUID.fromString(trimmed);
         } catch (IllegalArgumentException e) {
             return null;
         }

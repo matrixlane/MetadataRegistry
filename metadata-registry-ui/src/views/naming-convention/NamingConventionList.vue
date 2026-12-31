@@ -46,7 +46,7 @@
             <span v-else>-</span>
           </template>
         </el-table-column>
-        <el-table-column :label="$t('common.status')" width="140">
+        <el-table-column prop="meta.registrationStatus" column-key="status" :label="$t('common.status')" width="140" :filters="statusFilters">
           <template #default="{ row }">
             <el-tag size="small">
               {{ (row.meta?.registrationStatus ? $t('registrationStatus.' + row.meta.registrationStatus) : '-') }}
@@ -167,7 +167,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { buildRegistrationStatusFilters } from '@/constants/registrationStatus';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { QuestionFilled } from '@element-plus/icons-vue';
 import { namingConventionApi, namespaceApi } from '@/api/resources';
@@ -183,6 +185,8 @@ import MultilingualTextEditor from '@/components/MultilingualTextEditor.vue';
 import ItemRegistrationSection from '@/components/ItemRegistrationSection.vue';
 import { useRegistryDefaultLanguage } from '@/composables/useRegistryDefaultLanguage';
 
+const { t } = useI18n();
+const statusFilters = computed(() => buildRegistrationStatusFilters(t));
 const tableRef = ref<InstanceType<typeof DataTablePage>>();
 const dialog = ref<InstanceType<typeof ResourceFormDialog>>();
 const activeTab = ref('registration');

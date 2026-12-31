@@ -1,10 +1,12 @@
 package io.github.matrixlane.metadataregistry.web.controller;
 
+import io.github.matrixlane.metadataregistry.commonfacilities.registration.RegistrationStatus;
 import io.github.matrixlane.metadataregistry.web.common.ApiResponse;
 import io.github.matrixlane.metadataregistry.web.common.PageResponse;
 import io.github.matrixlane.metadataregistry.web.dto.concept.ConceptRequest;
 import io.github.matrixlane.metadataregistry.web.dto.concept.ConceptResponse;
 import io.github.matrixlane.metadataregistry.web.service.ValueMeaningService;
+import io.github.matrixlane.metadataregistry.web.service.ItemListFilters;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -20,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -33,8 +36,13 @@ public class ValueMeaningController {
     @GetMapping
     @Operation(summary = "分页列出值含义")
     public ApiResponse<PageResponse<ConceptResponse>> list(@RequestParam(required = false) String q,
+                                                           @RequestParam(required = false) String status,
                                                            Pageable pageable) {
-        return ApiResponse.ok(PageResponse.of(service.list(q, pageable)));
+        List<RegistrationStatus> statuses = ItemListFilters.parseRegistrationStatuses(status);
+        if (statuses.isEmpty()) {
+            return ApiResponse.ok(PageResponse.of(service.list(q, pageable)));
+        }
+        return ApiResponse.ok(PageResponse.of(service.list(q, statuses, pageable)));
     }
 
     @GetMapping("/{id}")

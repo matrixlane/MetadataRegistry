@@ -6,6 +6,9 @@ import AdministeredItemList from './AdministeredItemList.vue';
 import { administeredItemApi, registrationProcessApi } from '@/api/resources';
 import zhCN from '@/i18n/zh-CN.json';
 
+const auth = vi.hoisted(() => ({ edition: 'TEAM' }));
+vi.mock('@/stores/auth', () => ({ useAuthStore: () => auth }));
+
 const transitionsFixture = vi.hoisted(() => [
   // 无需审核：当前用户可执行
   { to: 'RETIRED', displayName: null, requiresApproval: false, approvedCount: 0, quorum: 0, canExecute: true, canApprove: false, approvedByMe: false },
@@ -46,7 +49,7 @@ function mountList() {
   });
 }
 
-const row = { id: 'item-1', identifier: 'DE.00001', registrationStatus: 'RECORDED', effectiveDate: '2026-09-18T00:00:00' };
+const row = { id: 'item-1', itemLabel: '血压收缩压', identifier: 'DE.00001', registrationStatus: 'RECORDED', stateEffectiveDate: '2026-09-18T00:00:00' };
 
 async function openProcessDrawer(wrapper: any) {
   await wrapper.find('[data-test="open-process"]').trigger('click');
@@ -54,7 +57,18 @@ async function openProcessDrawer(wrapper: any) {
 }
 
 describe('AdministeredItemList', () => {
+  it('个人版显示本人确认并保留批准操作', async () => {
+    auth.edition = 'PERSONAL';
+    const wrapper = mountList();
+    await flushPromises();
+    await openProcessDrawer(wrapper);
+    expect(wrapper.text()).toContain('本人审批');
+    expect(wrapper.text()).not.toContain('1/2');
+    expect(wrapper.find('[data-test="approve-btn"]').exists()).toBe(true);
+  });
+
   beforeEach(() => {
+    auth.edition = 'TEAM';
     vi.clearAllMocks();
     mockedList.mockResolvedValue({ content: [row], page: 0, size: 20, totalElements: 1, totalPages: 1 } as any);
     mockedTransitions.mockResolvedValue(transitionsFixture);
@@ -62,11 +76,13 @@ describe('AdministeredItemList', () => {
     mockedApprove.mockResolvedValue({} as any);
   });
 
-  it('列表加载注册项数据', async () => {
+  it('列表加载注册项数据并显示名称和生效日期', async () => {
     const wrapper = mountList();
     await flushPromises();
     expect(mockedList).toHaveBeenCalled();
     expect(wrapper.text()).toContain('DE.00001');
+    expect(wrapper.text()).toContain('血压收缩压');
+    expect(wrapper.text()).toContain('2026-09-18');
   });
 
   it('选择注册状态过滤后，fetchFn 携带 status 参数查询', async () => {

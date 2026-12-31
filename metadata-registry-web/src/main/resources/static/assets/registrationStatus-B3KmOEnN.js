@@ -1,0 +1,1 @@
+const R=["INCOMPLETE","CANDIDATE","RECORDED","QUALIFIED","STANDARD","PREFERRED_STANDARD","SUPERSEDED","RETIRED","HISTORICAL","APPLICATION"];function A(t){return R.map(E=>({text:t(`registrationStatus.${E}`),value:E}))}export{A as b};

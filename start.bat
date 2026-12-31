@@ -1,4 +1,5 @@
 @echo off
+setlocal
 cd /d "%~dp0"
 
 rem Overridable endpoints. The defaults keep the current behaviour; the
@@ -6,9 +7,9 @@ rem variables exist so the launcher can be exercised on spare ports without
 rem touching a running instance.
 if not defined MDR_RESTART_CONTROL_DIR set "MDR_RESTART_CONTROL_DIR=%USERPROFILE%\.metadata-registry\restart"
 if not defined MDR_BACKEND_PORT (
-    if defined SERVER_PORT (set "MDR_BACKEND_PORT=%SERVER_PORT%") else (set "MDR_BACKEND_PORT=8081")
+    if defined SERVER_PORT (set "MDR_BACKEND_PORT=%SERVER_PORT%") else (set "MDR_BACKEND_PORT=18001")
 )
-if not defined MDR_FRONTEND_PORT set "MDR_FRONTEND_PORT=5173"
+if not defined MDR_FRONTEND_PORT set "MDR_FRONTEND_PORT=18101"
 
 rem Prefer the configured JAVA_HOME, then the standard local JDK 17 install, then any valid JDK 17+ on PATH.
 if defined JAVA_HOME (
@@ -133,30 +134,35 @@ goto :frontend_start
 
 :frontend_reuse
 echo [Frontend] Already running on :%MDR_FRONTEND_PORT% - reusing it.
-goto :summary
+set "FRONTEND_OPTION=-Reuse"
+goto :check_frontend
 
 :frontend_taken
-echo [WARN] Port %MDR_FRONTEND_PORT% is held by another process - Vite will fall back to a nearby port, e.g. 5174.
+echo [ERROR] Port %MDR_FRONTEND_PORT% is held by another process that is not this app.
+echo         Free the port or run stop.bat first, then retry.
+pause
+exit /b 1
 
 :frontend_start
 echo [2/2] Starting frontend on :%MDR_FRONTEND_PORT%...
-cd /d "%~dp0metadata-registry-ui"
-powershell -NoProfile -ExecutionPolicy Bypass -Command ". '%~dp0scripts\backend-supervisor.ps1' -ControlDir '%MDR_RESTART_CONTROL_DIR%'; Initialize-SupervisorPaths; $p = $null; try { $p = Start-Process 'cmd.exe' -ArgumentList '/c','npm run dev -- --port %MDR_FRONTEND_PORT%' -WorkingDirectory '%~dp0metadata-registry-ui' -WindowStyle Minimized -PassThru; Write-ProcessRecord -Process $p -Path $script:FrontendPidPath } catch { if ($null -ne $p) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }; exit 1 }"
+set "FRONTEND_OPTION="
+
+:check_frontend
+powershell -NoProfile -ExecutionPolicy Bypass -Command ". '%~dp0scripts\backend-supervisor.ps1' -ControlDir '%MDR_RESTART_CONTROL_DIR%' -Port %MDR_BACKEND_PORT%; . '%~dp0scripts\launcher.ps1'; Start-LauncherFrontend -FrontendPort %MDR_FRONTEND_PORT% %FRONTEND_OPTION%"
 if errorlevel 1 (
-    echo [ERROR] Frontend failed to start.
-    pause
+    echo [ERROR] Startup failed. Check logs in "%~dp0logs" and run stop.bat before retrying.
     exit /b 1
 )
-
-:summary
 cd /d "%~dp0"
 echo.
 echo === MetadataRegistry Started ===
 echo Backend:  http://localhost:%MDR_BACKEND_PORT%
 echo Frontend: http://localhost:%MDR_FRONTEND_PORT%
 echo Swagger:  http://localhost:%MDR_BACKEND_PORT%/swagger-ui.html
+echo Logs:     %~dp0logs
 echo.
-echo Close this window does NOT stop services.
+echo Both backend and frontend are running in the background.
 echo Run stop.bat to stop all services.
 echo.
-pause
+"%SystemRoot%\System32\timeout.exe" /t 2 /nobreak > nul
+exit /b 0

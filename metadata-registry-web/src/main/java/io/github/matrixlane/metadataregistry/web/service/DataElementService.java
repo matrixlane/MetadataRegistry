@@ -1,5 +1,6 @@
 package io.github.matrixlane.metadataregistry.web.service;
 
+import io.github.matrixlane.metadataregistry.commonfacilities.registration.RegistrationStatus;
 import io.github.matrixlane.metadataregistry.dataspecification.DataElement;
 import io.github.matrixlane.metadataregistry.dataspecification.DataElementConcept;
 import io.github.matrixlane.metadataregistry.dataspecification.ValueDomain;
@@ -20,6 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -38,7 +40,16 @@ public class DataElementService {
 
     @Transactional(readOnly = true)
     public Page<DataElementResponse> list(String keyword, Pageable pageable) {
+        return list(keyword, List.of(), pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<DataElementResponse> list(String keyword, List<RegistrationStatus> statuses, Pageable pageable) {
         Specification<DataElement> spec = ObjectClassService.byKeyword(keyword);
+        Specification<DataElement> statusSpec = ItemListFilters.byRegistrationStatuses(statuses);
+        if (statusSpec != null) {
+            spec = (spec == null) ? statusSpec : spec.and(statusSpec);
+        }
         var page0 = ItemListSorts.findAll(repository, spec, pageable);
         var preload0 = itemAdministrationService.preloadItemMeta(page0.getContent());
         // 批量预取本页条目 + 关联 DEC/VD 的首选指称：取代理 id 不初始化实体

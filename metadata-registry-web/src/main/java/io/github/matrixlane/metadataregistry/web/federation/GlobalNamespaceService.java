@@ -189,6 +189,8 @@ public class GlobalNamespaceService {
         IdentifierStrategyConfig config = new IdentifierStrategyConfig("UUID");
         config.setNamespace(saved);
         config.setIsGlobalDefault(false);
+        config.setCreatedAt(LocalDateTime.now());
+        config.setCreatedBy("federation");
         config.publish();
         identifierStrategyConfigRepository.save(config);
         // 使策略立即生效（等价于 IdentifierStrategyLoader 启动时的装载）

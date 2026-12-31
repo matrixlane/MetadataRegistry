@@ -1,11 +1,13 @@
 package io.github.matrixlane.metadataregistry.web.controller;
 
+import io.github.matrixlane.metadataregistry.commonfacilities.registration.RegistrationStatus;
 import io.github.matrixlane.metadataregistry.web.common.ApiResponse;
 import io.github.matrixlane.metadataregistry.web.common.PageResponse;
 import io.github.matrixlane.metadataregistry.web.dto.context.ContextRequest;
 import io.github.matrixlane.metadataregistry.web.dto.context.ContextResponse;
 import io.github.matrixlane.metadataregistry.web.dto.context.ContextUsageResponse;
 import io.github.matrixlane.metadataregistry.web.service.ContextService;
+import io.github.matrixlane.metadataregistry.web.service.ItemListFilters;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -37,8 +39,13 @@ public class ContextController {
     @Operation(summary = "分页查询上下文列表")
     public ApiResponse<PageResponse<ContextResponse>> list(
             @RequestParam(required = false) String q,
+            @RequestParam(required = false) String status,
             Pageable pageable) {
-        return ApiResponse.ok(PageResponse.of(service.list(q, pageable)));
+        List<RegistrationStatus> statuses = ItemListFilters.parseRegistrationStatuses(status);
+        if (statuses.isEmpty()) {
+            return ApiResponse.ok(PageResponse.of(service.list(q, pageable)));
+        }
+        return ApiResponse.ok(PageResponse.of(service.list(q, statuses, pageable)));
     }
 
     @GetMapping("/options")

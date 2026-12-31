@@ -9,6 +9,7 @@ import java.util.UUID;
  */
 public record WorkspaceItemResponse(
         UUID itemId,
+        UUID administeredItemId,
         String itemType,
         String label,
         RegistrationStatus registrationStatus,

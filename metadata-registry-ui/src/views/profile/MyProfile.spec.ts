@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import { createPinia } from 'pinia';
-import ElementPlus, { ElMessage, ElMessageBox, ElSelect } from 'element-plus';
+import ElementPlus, { ElMessageBox, ElSelect } from 'element-plus';
 import MyProfile from './MyProfile.vue';
 import type { MyContactResponse } from '@/types/common';
 
@@ -119,7 +119,7 @@ describe('MyProfile 联系人身份管理', () => {
     expect(wrapper.findAll('[data-testid="contact-default-badge"]').length).toBe(1);
   });
 
-  it('Registrar 身份显示编辑入口与删除入口（删除门控移至点击时按版本裁决）', async () => {
+  it('版本未确定时保留机构身份编辑入口并隐藏删除', async () => {
     myContactApi.list.mockResolvedValueOnce([
       {
         id: 'contact-3',
@@ -140,7 +140,7 @@ describe('MyProfile 联系人身份管理', () => {
     const items = wrapper.findAll('[data-testid="contact-identity-item"]');
     expect(items.length).toBe(1);
     expect(wrapper.find('[data-testid="contact-edit-btn"]').exists()).toBe(true);
-    expect(wrapper.find('[data-testid="contact-delete-btn"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="contact-delete-btn"]').exists()).toBe(false);
   });
 
   it('编辑 Registrar 身份时组织选择器禁用（仅角色可改）', async () => {
@@ -297,7 +297,17 @@ describe('MyProfile 联系人身份管理', () => {
     expect(wrapper.find('[data-testid="contact-kind-radio"]').exists()).toBe(false);
   });
 
-  it('个人版 Registrar 行点击删除仅提示，不弹确认、不调用 delete', async () => {
+  it('个人版维护本人资料和头像，不展示登录状态', async () => {
+    authState.edition = 'PERSONAL';
+    const wrapper = mountProfile();
+    await flushPromises();
+    expect(wrapper.text()).toContain('编辑个人资料');
+    expect(wrapper.text()).toContain('资料完整度');
+    expect(wrapper.find('.profile-avatar').exists()).toBe(true);
+    expect(wrapper.text()).not.toMatch(/登录用户名|最后登录|超级管理员|账号状态/);
+  });
+
+  it('个人版关联机构的注册人员保留编辑，隐藏删除', async () => {
     authState.edition = 'PERSONAL';
     myContactApi.list.mockResolvedValueOnce([
       {
@@ -314,17 +324,11 @@ describe('MyProfile 联系人身份管理', () => {
         isDefault: true,
       },
     ]);
-    const warningSpy = vi.spyOn(ElMessage, 'warning');
-    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm');
     const wrapper = mountProfile();
     await flushPromises();
-    await wrapper.find('[data-testid="contact-delete-btn"]').trigger('click');
-    await flushPromises();
-    expect(warningSpy).toHaveBeenCalledWith('contactIdentity.registrarDeleteBlocked');
-    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(wrapper.find('[data-testid="contact-edit-btn"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="contact-delete-btn"]').exists()).toBe(false);
     expect(myContactApi.delete).not.toHaveBeenCalled();
-    warningSpy.mockRestore();
-    confirmSpy.mockRestore();
   });
 
   it('团队版 Registrar 行可删除（现状按钮保留）', async () => {
